@@ -14,6 +14,7 @@ import base64
 import html
 import os
 import re
+import shutil
 import subprocess
 from typing import Callable, Optional
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
@@ -21,6 +22,19 @@ from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 import requests
 import yt_dlp
 
+def _find_ffmpeg() -> str:
+    """Use the system ffmpeg if there is one, otherwise the copy bundled with imageio-ffmpeg."""
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return "ffmpeg"
+
+
+FFMPEG = _find_ffmpeg()
 UA = "Mozilla/5.0 (compatible; ChordFinder/1.0)"
 MAX_SECONDS = 15 * 60
 AUDIO_EXT = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".webm", ".mp4", ".wma", ".aiff")
@@ -133,6 +147,7 @@ def _yt_dlp(target: str, dest_dir: str, say: Callable[[str], None]) -> tuple[str
 
     opts = {
         "format": "bestaudio/best",
+        "ffmpeg_location": FFMPEG,
         "outtmpl": os.path.join(dest_dir, "source.%(ext)s"),
         "noplaylist": True,
         "quiet": True,
@@ -164,7 +179,7 @@ def convert(src: str, dest_dir: str) -> tuple[str, str]:
     """Make a mono 22 kHz WAV for analysis and an MP3 for the browser player."""
     wav = os.path.join(dest_dir, "analysis.wav")
     mp3 = os.path.join(dest_dir, "play.mp3")
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-t", str(MAX_SECONDS), "-vn",
+    cmd = [FFMPEG, "-y", "-loglevel", "error", "-i", src, "-t", str(MAX_SECONDS), "-vn",
            "-ac", "1", "-ar", "22050", wav, "-vn", "-ac", "2", "-b:a", "160k", mp3]
     res = subprocess.run(cmd, capture_output=True, text=True)
     if res.returncode != 0 or not os.path.exists(wav):

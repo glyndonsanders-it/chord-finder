@@ -29,9 +29,20 @@ Paste a link to a song and get its chords as a bar-by-bar chart that follows the
 - Playback with the current beat highlighted, transpose ±11, capo with an "easiest capo" suggestion, "Simple chords"
   (drops 7ths and slash bass notes), and **Copy chart as text** in the same `| E / / / |` format.
 
-## Run it
+## Easiest way on a Mac
 
-You need **Python 3.10+** and **ffmpeg**.
+1. Download the ZIP from GitHub and double-click it to unzip.
+2. Double-click **Start Chord Finder.command** in the unzipped folder.
+   - If the Mac says it can't check the file for malicious software: open **System Settings → Privacy & Security**,
+     scroll down, click **Open Anyway** next to "Start Chord Finder.command", then double-click the file again.
+3. The first time, it downloads Python and the app's libraries (a few minutes). Then your browser opens Chord Finder.
+   Keep the Terminal window it opens running while you use the app; close it to stop.
+
+You don't need to install Python, Homebrew or ffmpeg yourself: the starter handles all of it.
+
+## Run it (any computer)
+
+You need **Python 3.10+**. ffmpeg is optional: a bundled copy is used if it isn't installed.
 
 - Windows: `winget install Python.Python.3.12` and `winget install Gyan.FFmpeg`
 - Mac: `brew install python ffmpeg`
