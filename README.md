@@ -13,9 +13,21 @@ Paste a link to a song and get its chords as a bar-by-bar chart that follows the
 | A song name, e.g. `Way Maker Leeland` | Searched on YouTube |
 | A file on your computer | Use **Upload file** |
 
-**What you get:** key, tempo, a chord chart in 4/4 bars (including slash chords like `D/F#` and 7ths), playback with the current
-beat highlighted, transpose ±11, capo with an "easiest capo" suggestion, a "Simple chords" switch (drops 7ths and slash
-bass notes), and **Copy chart** for pasting into a doc or chat.
+**What you get:** key, tempo and a bar-by-bar chart, four bars per line, one `/` per beat:
+
+```
+| E / / / | A / B / | E/G# / / / | C#m / / / |
+```
+
+- **Bars and measures:** measure numbers, time signature (4/4, 3/4, 6/8, 2/4), a pickup line for beats before bar 1,
+  and ◀ ▶ "Bar start" buttons to move the bar lines if bar 1 was guessed a beat off.
+- **Nashville numbers:** switch Chords to Nashville to get `| 1 / / / | 4 / 5 / | 1/3 / / / | 6m / / / |`.
+  "1 =" sets the key the numbers count from (useful for minor-key songs, or if the key was detected wrong).
+  Minor chords are written `6m`, diminished `7°`, and chords outside the key `b7`, `#4` etc.
+- **Download PDF** (A4 or Letter): title, key, tempo, time signature and capo or Nashville key at the top, then the chart
+  with measure numbers, an extra gap every 16 bars, and a final double bar line.
+- Playback with the current beat highlighted, transpose ±11, capo with an "easiest capo" suggestion, "Simple chords"
+  (drops 7ths and slash bass notes), and **Copy chart as text** in the same `| E / / / |` format.
 
 ## Run it
 
@@ -51,7 +63,8 @@ Open <http://localhost:8000>.
 
 ## How it works
 
-`sources.py` turns the link into an audio file, and ffmpeg converts it. `chords.py` then does the following:
+`sources.py` turns the link into an audio file, ffmpeg converts it, and `chart_pdf.py` lays out the PDF.
+To find the chords, `chords.py` does the following:
 
 1. Removes drums and transients (harmonic/percussive separation).
 2. Tracks the beat and measures, for every beat, how strongly each of the 12 notes is sounding (a "chroma" profile).

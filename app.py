@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import tempfile
 import threading
@@ -10,9 +11,10 @@ import traceback
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, Response
 
+import chart_pdf
 import chords
 import sources
 
@@ -94,6 +96,16 @@ def audio(job_id: str):
     if not job or not job.get("mp3"):
         raise HTTPException(404)
     return FileResponse(job["mp3"], media_type="audio/mpeg")
+
+
+@app.post("/api/pdf")
+def pdf(chart: dict = Body(...)):
+    if not isinstance(chart.get("rows"), list):
+        raise HTTPException(400, "Missing chart rows.")
+    data = chart_pdf.render(chart)
+    name = re.sub(r"[^A-Za-z0-9\- ]+", "", str(chart.get("title") or "chords"))[:60].strip() or "chords"
+    return Response(data, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{name} - chords.pdf"'})
 
 
 @app.get("/")

@@ -7,16 +7,17 @@
 <style>
   :root {
     --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e3e1dc;
-    --accent: #2f5bd3; --accent-soft: #e6ecfb; --now: #fff1c2; --err: #b3261e;
+    --accent: #2f5bd3; --accent-soft: #e6ecfb; --now: #fff1c2; --err: #b3261e; --barline: #1d1d1f;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #141416; --panel: #1d1d21; --ink: #ececef; --muted: #9a9aa2; --line: #2e2e34;
-            --accent: #7c9cff; --accent-soft: #232b45; --now: #4a3f17; --err: #ff8a80; }
+            --accent: #7c9cff; --accent-soft: #232b45; --now: #4a3f17; --err: #ff8a80; --barline: #b9b9c0; }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
          background: var(--bg); color: var(--ink); }
-  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 80px; }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 20px 80px; }
   h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.01em; }
   .sub { color: var(--muted); margin: 0 0 24px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
@@ -24,7 +25,7 @@
   input[type=text] { flex: 1 1 360px; min-width: 0; padding: 12px 14px; font: inherit; color: inherit;
                      background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
   input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  button, .btn { font: inherit; padding: 11px 16px; border-radius: 10px; border: 1px solid var(--line);
+  button, .btn { font: inherit; padding: 10px 15px; border-radius: 10px; border: 1px solid var(--line);
                  background: var(--panel); color: inherit; cursor: pointer; white-space: nowrap; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   button:disabled { opacity: .55; cursor: default; }
@@ -44,27 +45,40 @@
   .stat span { color: var(--muted); font-size: 13px; }
   .note { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-top: 14px; }
   audio { width: 100%; margin-top: 16px; }
-  .controls { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; margin-top: 14px; font-size: 15px; }
-  .group { display: flex; align-items: center; gap: 6px; }
-  .group button { padding: 6px 11px; }
-  .group output { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
-  select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line);
+
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px 22px;
+              margin-top: 16px; font-size: 15px; }
+  .ctl { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+  .ctl > .lbl { color: var(--muted); min-width: 76px; }
+  .ctl button { padding: 5px 11px; }
+  .ctl output { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+  select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line);
            background: var(--panel); color: inherit; }
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
   .chip { background: var(--accent-soft); border-radius: 999px; padding: 3px 12px; font-weight: 600; font-size: 15px; }
 
-  #sheet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 18px;
-           border-left: 2px solid var(--ink); }
-  @media (max-width: 640px) { #sheet { grid-template-columns: repeat(2, 1fr); } }
-  .bar { display: grid; grid-template-columns: repeat(4, 1fr); border-right: 2px solid var(--ink);
-         border-bottom: 1px solid var(--line); min-height: 56px; cursor: pointer; position: relative; }
-  .bar .num { position: absolute; top: 2px; left: 5px; font-size: 10px; color: var(--muted); }
-  .beat { padding: 20px 4px 8px 6px; font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden;
-          text-overflow: ellipsis; }
-  .beat.cont { color: var(--muted); font-weight: 500; }
+  /* Chart: 4 bars per line, bar lines, beat slashes */
+  #sheet { margin-top: 18px; }
+  .line { display: grid; grid-template-columns: 34px repeat(4, 1fr); align-items: stretch; }
+  .line.gap { margin-bottom: 14px; }
+  .mnum { font-size: 11px; color: var(--muted); text-align: right; padding: 0 8px 0 0; align-self: center; }
+  .bar { display: flex; border-left: 2px solid var(--barline); min-height: 50px; cursor: pointer; align-items: center; }
+  .bar:last-child { border-right: 2px solid var(--barline); }
+  .bar:hover { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+  .beat { flex: 1 1 0; min-width: 0; padding: 6px 4px 6px 8px; font-weight: 700; font-size: 17px; white-space: nowrap;
+          align-self: stretch; display: flex; align-items: center; }
+  .beat:not(.slash) { flex: 1 0 auto; }   /* chord names never get cut off; slashes give way */
+  .beat.slash { color: var(--muted); font-weight: 400; }
   .beat.now { background: var(--now); }
-  .bar.pickup { border-right-style: dashed; }
-  .legend { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .line.last .bar:last-child { border-right: 5px double var(--barline); }
+  @media (max-width: 640px) {
+    .line { grid-template-columns: 26px repeat(2, 1fr); }
+    .line .bar:nth-child(3) { border-right: 2px solid var(--barline); }
+    .line .bar:nth-child(4) { grid-column: 2; }
+    .beat { font-size: 15px; padding-left: 6px; }
+  }
+  .legend { color: var(--muted); font-size: 13px; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -92,6 +106,7 @@
       <div class="stats">
         <div class="stat"><b id="key"></b><span>Key</span></div>
         <div class="stat"><b id="tempo"></b><span>BPM</span></div>
+        <div class="stat"><b id="barCount"></b><span>Bars</span></div>
         <div class="stat"><b id="shapes"></b><span>Play shapes in</span></div>
       </div>
     </div>
@@ -99,23 +114,52 @@
     <audio id="audio" controls preload="auto"></audio>
 
     <div class="controls">
-      <div class="group">Transpose
+      <div class="ctl"><span class="lbl">Transpose</span>
         <button type="button" data-t="-1" aria-label="Transpose down">−</button>
         <output id="tval">0</output>
         <button type="button" data-t="1" aria-label="Transpose up">+</button>
       </div>
-      <div class="group">Capo
+      <div class="ctl"><span class="lbl">Capo</span>
         <select id="capo"></select>
         <span class="meta" id="capoHint"></span>
       </div>
-      <label class="group"><input type="checkbox" id="simple"> Simple chords</label>
-      <label class="group"><input type="checkbox" id="follow" checked> Follow playback</label>
-      <button type="button" id="copy">Copy chart</button>
+      <div class="ctl"><span class="lbl">Time</span>
+        <select id="meter">
+          <option value="4">4/4</option>
+          <option value="3">3/4</option>
+          <option value="6">6/8</option>
+          <option value="2">2/4</option>
+        </select>
+      </div>
+      <div class="ctl" title="If bar 1 doesn't start on the song's first strong beat, move the bar lines a beat at a time"><span class="lbl">Bar start</span>
+        <button type="button" data-s="-1" aria-label="Move bar lines one beat earlier">◀</button>
+        <button type="button" data-s="1" aria-label="Move bar lines one beat later">▶</button>
+      </div>
+      <div class="ctl"><span class="lbl">Chords</span>
+        <select id="mode">
+          <option value="letters">Letters (E, A, C#m)</option>
+          <option value="nashville">Nashville (1, 4, 6m)</option>
+        </select>
+      </div>
+      <div class="ctl" id="nashRow" hidden title="The key the Nashville numbers count from"><span class="lbl">1 =</span>
+        <select id="nashKey"></select>
+      </div>
+      <label class="ctl" title="Drop 7ths and slash bass notes"><input type="checkbox" id="simple"> Simple chords</label>
+      <label class="ctl"><input type="checkbox" id="follow" checked> Follow playback</label>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="pdf">Download PDF</button>
+      <select id="paper" aria-label="Paper size">
+        <option value="a4">A4</option>
+        <option value="letter">Letter</option>
+      </select>
+      <button type="button" id="copy">Copy chart as text</button>
     </div>
 
     <div class="chips" id="chips"></div>
     <div id="sheet"></div>
-    <p class="legend">Each box is one bar of 4 beats. Grey names show the chord carrying on from the bar before. Click a bar to jump there.
+    <p class="legend">Use ◀ ▶ next to "Bar start" if the bar lines don't fall on the song's strong beats. Four bars per line; each <b>/</b> is one beat of the chord before it. Click a bar to jump there.
       The chords are generated automatically: check them by ear.</p>
   </section>
 </main>
@@ -124,32 +168,46 @@
 const SHARP = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const FLAT  = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
 const FLAT_MAJORS = new Set([5, 10, 3, 8, 1, 6]);
+const DEGREES = ["1","b2","2","b3","3","4","#4","5","b6","6","b7","7"];
 const EASY = { "": [0, 2, 4, 7, 9], "m": [9, 4, 2], "7": [0, 2, 4, 7, 9, 11], "m7": [9, 4, 2],
                "maj7": [0, 5, 7], "sus2": [2, 9], "sus4": [2, 9, 4] };
 const SIMPLE = { "7": "", "maj7": "", "m7": "m" };
 
 const $ = id => document.getElementById(id);
-let data = null, transpose = 0, beatEls = [], lastNow = -1;
+let data = null, transpose = 0, shift = 0, nashOffset = 0, labels = [], beatEls = [], lastNow = -1;
 
-// ---------- chord helpers
-const mod = n => ((n % 12) + 12) % 12;
+// ---------- chord names
+const mod = (n, m = 12) => ((n % m) + m) % m;
+const meter = () => +$("meter").value;
+const capo = () => +$("capo").value || 0;
+const nashville = () => $("mode").value === "nashville";
 function useFlats(tonic, mode) { return FLAT_MAJORS.has(mode === "minor" ? mod(tonic + 3) : mod(tonic)); }
-function capo() { return +$("capo").value || 0; }
-function label(b) {
-  if (b.root === null) return "N.C.";
-  const shift = transpose - capo();
-  const flats = useFlats(data.key.tonic + shift, data.key.mode);
-  const names = flats ? FLAT : SHARP;
+function keyName(shiftBy, tonicOffset = 0, mode = data.key.mode) {
+  const t = data.key.tonic + shiftBy + tonicOffset;
+  return (useFlats(data.key.tonic + shiftBy, data.key.mode) ? FLAT : SHARP)[mod(t)] + (mode === "minor" ? "m" : "");
+}
+function quality(b) {
   const simple = $("simple").checked;
-  const q = simple && b.quality in SIMPLE ? SIMPLE[b.quality] : b.quality;
-  let s = names[mod(b.root + shift)] + q;
-  if (!simple && b.bass !== null && b.bass !== b.root) s += "/" + names[mod(b.bass + shift)];
-  return s;
+  return simple && b.quality in SIMPLE ? SIMPLE[b.quality] : b.quality;
 }
-function keyName(shift) {
-  const t = data.key.tonic + shift;
-  return (useFlats(t, data.key.mode) ? FLAT : SHARP)[mod(t)] + (data.key.mode === "minor" ? "m" : "");
+function letterName(b) {
+  if (b.root === null) return "N.C.";
+  const s = transpose - capo();
+  const names = useFlats(data.key.tonic + s, data.key.mode) ? FLAT : SHARP;
+  let out = names[mod(b.root + s)] + quality(b);
+  if (!$("simple").checked && b.bass !== null && b.bass !== b.root) out += "/" + names[mod(b.bass + s)];
+  return out;
 }
+function nashName(b) {
+  if (b.root === null) return "N.C.";
+  const one = data.key.tonic + nashOffset;           // numbers don't change with transpose or capo
+  const q = quality(b) === "dim" ? "°" : quality(b);
+  let out = DEGREES[mod(b.root - one)] + q;
+  if (!$("simple").checked && b.bass !== null && b.bass !== b.root) out += "/" + DEGREES[mod(b.bass - one)];
+  return out;
+}
+const chordName = b => nashville() ? nashName(b) : letterName(b);
+
 function suggestCapo() {
   let best = 0, bestScore = -1;
   for (let c = 0; c <= 7; c++) {
@@ -164,46 +222,85 @@ function suggestCapo() {
   return best;
 }
 
-// ---------- bars
+// ---------- bars and lines
+// Where does bar 1 start? Pick the beat phase on which most chord changes land, plus the user's nudge.
+function phase() {
+  const m = meter();
+  const changes = data.segments.slice(1).filter(s => s.root !== null).map(s => s.beat_start);
+  let best = 0, bestCount = -1;
+  for (let p = 0; p < m; p++) {
+    const count = changes.filter(c => mod(c - p, m) === 0).length;
+    if (count > bestCount) { best = p; bestCount = count; }
+  }
+  return mod(best + shift, m);
+}
 function bars() {
-  const beats = data.beats, off = data.downbeat_offset, out = [];
-  if (off > 0) out.push({ pickup: true, idx: [...Array(off).keys()] });
-  for (let i = off; i < beats.length; i += 4)
-    out.push({ idx: [...Array(Math.min(4, beats.length - i)).keys()].map(k => i + k) });
+  const m = meter(), off = phase(), n = data.beats.length, out = [];
+  if (off > 0) out.push({ num: null, idx: [...Array(off).keys()] });
+  let num = 0;
+  for (let i = off; i < n; i += m)
+    out.push({ num: ++num, idx: [...Array(Math.min(m, n - i)).keys()].map(k => i + k) });
   return out;
 }
+// "E / / /", "A / B /": the chord name at the start of each bar and wherever it changes, "/" otherwise
+function tokens(bar) {
+  return bar.idx.map((bi, k) => (k === 0 || labels[bi] !== labels[bar.idx[k - 1]]) ? labels[bi] : "/");
+}
+// The pickup (beats before bar 1) gets its own line; then 4 bars per line
+function lines() {
+  const bs = bars(), out = [];
+  let i = 0;
+  if (bs.length && bs[0].num === null) { out.push({ num: null, bars: [bs[0]] }); i = 1; }
+  for (; i < bs.length; i += 4) out.push({ num: bs[i].num, bars: bs.slice(i, i + 4) });
+  return out;
+}
+
+// ---------- render
 function render() {
-  const sheet = $("sheet");
+  labels = data.beats.map(chordName);
+  const sheet = $("sheet"), ls = lines();
   sheet.innerHTML = ""; beatEls = []; lastNow = -1;
-  let prev = null, n = 0;
-  for (const bar of bars()) {
-    const el = document.createElement("div");
-    el.className = "bar" + (bar.pickup ? " pickup" : "");
-    el.innerHTML = `<span class="num">${bar.pickup ? "" : ++n}</span>`;
-    const slots = bar.pickup ? [...Array(4 - bar.idx.length).fill(null), ...bar.idx] : bar.idx;
-    slots.forEach((bi, k) => {
-      const c = document.createElement("div");
-      c.className = "beat";
-      if (bi !== null) {
-        const l = label(data.beats[bi]);
-        if (l !== prev) c.textContent = l;
-        else if (k === 0 || (bar.pickup && slots[k - 1] === null)) { c.textContent = l; c.classList.add("cont"); }
-        prev = l;
-        beatEls[bi] = c;
-      }
-      el.appendChild(c);
-    });
-    const first = bar.idx[0];
-    el.onclick = () => { $("audio").currentTime = data.beats[first].time; $("audio").play(); };
-    sheet.appendChild(el);
-  }
-  const used = [...new Set(data.segments.filter(s => s.root !== null).map(label))];
-  $("chips").innerHTML = used.map(u => `<span class="chip">${u}</span>`).join("");
+  ls.forEach((line, li) => {
+    const row = document.createElement("div");
+    row.className = "line" + (line.num && (line.num - 1) % 16 === 12 ? " gap" : "") + (li === ls.length - 1 ? " last" : "");
+    row.innerHTML = `<span class="mnum">${line.num ?? "pickup"}</span>`;
+    for (const bar of line.bars) {
+      const el = document.createElement("div");
+      el.className = "bar";
+      el.title = bar.num ? `Bar ${bar.num}` : "Pickup";
+      tokens(bar).forEach((t, k) => {
+        const c = document.createElement("div");
+        c.className = "beat" + (t === "/" ? " slash" : "");
+        c.textContent = t;
+        beatEls[bar.idx[k]] = c;
+        el.appendChild(c);
+      });
+      el.onclick = () => { $("audio").currentTime = data.beats[bar.idx[0]].time; $("audio").play(); };
+      row.appendChild(el);
+    }
+    sheet.appendChild(row);
+  });
+
+  const used = [...new Set(data.segments.filter(s => s.root !== null).map(chordName))];
+  $("chips").innerHTML = "";
+  for (const u of used) { const s = document.createElement("span"); s.className = "chip"; s.textContent = u; $("chips").appendChild(s); }
   $("tval").textContent = (transpose > 0 ? "+" : "") + transpose;
   $("key").textContent = keyName(transpose);
   $("shapes").textContent = capo() ? keyName(transpose - capo()) : "—";
+  $("barCount").textContent = bars().filter(b => b.num).length;
   const sug = suggestCapo();
   $("capoHint").textContent = sug !== capo() ? `(easiest: capo ${sug})` : sug ? "(easiest)" : "";
+
+  // "1 =" choices, named in the transposed key
+  $("nashRow").hidden = !nashville();
+  const opts = [...Array(12).keys()].map(o => {
+    let label = keyName(transpose, o, "major");
+    if (o === 0) label = keyName(transpose) + "  (song key)";
+    else if (data.key.mode === "minor" && o === 3) label += "  (relative major)";
+    return `<option value="${o}">${label}</option>`;
+  });
+  $("nashKey").innerHTML = opts.join("");
+  $("nashKey").value = nashOffset;
 }
 
 // ---------- playback highlight
@@ -217,7 +314,7 @@ function tick() {
       if (i >= 0 && beatEls[i]) {
         beatEls[i].classList.add("now");
         if ($("follow").checked && !$("audio").paused)
-          beatEls[i].parentElement.scrollIntoView({ block: "center", behavior: "smooth" });
+          beatEls[i].closest(".line").scrollIntoView({ block: "center", behavior: "smooth" });
       }
       lastNow = i;
     }
@@ -226,21 +323,44 @@ function tick() {
 }
 requestAnimationFrame(tick);
 
-// ---------- text export
+// ---------- export
+function infoParts() {
+  const parts = [`Key: ${keyName(transpose)}`, `${Math.round(data.tempo)} BPM`, $("meter").selectedOptions[0].text];
+  if (nashville()) parts.push(`Nashville numbers (1 = ${keyName(transpose, nashOffset, nashOffset ? "major" : data.key.mode).replace(/m$/, "")})`);
+  else if (capo()) parts.push(`Capo ${capo()} (play ${keyName(transpose - capo())} shapes)`);
+  return parts;
+}
 function chartText() {
-  const lines = [data.title, `Key: ${keyName(transpose)}   Tempo: ${data.tempo} BPM` +
-                 (capo() ? `   Capo ${capo()} (play ${keyName(transpose - capo())} shapes)` : ""), ""];
-  let row = [], prev = null;
-  for (const bar of bars()) {
-    const ls = bar.idx.map(i => label(data.beats[i]));
-    let cell;
-    if (new Set(ls).size === 1) cell = ls[0];
-    else cell = ls.map((l, k) => (k === 0 || l !== ls[k - 1]) ? l : ".").join(" ");
-    row.push(` ${cell.padEnd(10)}`);
-    if (row.length === 4) { lines.push("|" + row.join("|") + "|"); row = []; }
+  const out = [data.title, infoParts().join("   "), ""];
+  lines().forEach((line, i) => {
+    out.push("| " + line.bars.map(b => tokens(b).join(" ")).join(" | ") + " |");
+    if (line.num && (line.num - 1) % 16 === 12) out.push("");
+  });
+  return out.join("\n");
+}
+async function downloadPdf() {
+  const btn = $("pdf");
+  btn.disabled = true; btn.textContent = "Making PDF…";
+  try {
+    const chart = {
+      title: data.title, subtitle: data.source, info: infoParts(), paper: $("paper").value,
+      beats_per_bar: meter(),
+      rows: lines().map(l => ({ num: l.num, bars: l.bars.map(tokens) })),
+    };
+    const r = await fetch("/api/pdf", { method: "POST", headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify(chart) });
+    if (!r.ok) throw new Error("Couldn't make the PDF");
+    const blob = await r.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (data.title.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60).trim() || "chords") + " - chords.pdf";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (e) {
+    setStatus(e.message, "error");
+  } finally {
+    btn.disabled = false; btn.textContent = "Download PDF";
   }
-  if (row.length) lines.push("|" + row.join("|") + "|");
-  return lines.join("\n");
 }
 
 // ---------- submit + poll
@@ -272,13 +392,13 @@ async function start(body) {
   }
 }
 function show(result) {
-  data = result; transpose = 0;
+  data = result; transpose = 0; shift = 0; nashOffset = 0;
   $("title").textContent = result.title;
   $("source").textContent = `${result.source} · ${Math.floor(result.duration / 60)}:${String(Math.round(result.duration % 60)).padStart(2, "0")}`;
   $("tempo").textContent = Math.round(result.tempo);
   $("note").hidden = !result.note; $("note").textContent = result.note || "";
   $("audio").src = result.audio_url;
-  $("capo").value = 0;
+  $("capo").value = 0; $("meter").value = String(result.time_signature || 4);
   $("result").style.display = "block";
   render();
   $("result").scrollIntoView({ behavior: "smooth" });
@@ -296,11 +416,14 @@ $("file").onchange = () => {
 document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
   transpose = Math.max(-11, Math.min(11, transpose + +b.dataset.t)); render();
 });
-$("capo").onchange = render;
-$("simple").onchange = render;
+document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { shift += +b.dataset.s; render(); });
+$("nashKey").onchange = () => { nashOffset = +$("nashKey").value; render(); };
+for (const id of ["capo", "simple", "mode"]) $(id).onchange = render;
+$("meter").onchange = () => { shift = 0; render(); };
+$("pdf").onclick = downloadPdf;
 $("copy").onclick = async () => {
   await navigator.clipboard.writeText(chartText());
-  $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy chart", 1500);
+  $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy chart as text", 1500);
 };
 </script>
 </body>
