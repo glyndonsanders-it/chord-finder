@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord Finder</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e3e1dc;
+    --accent: #2f5bd3; --accent-soft: #e6ecfb; --now: #fff1c2; --err: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --panel: #1d1d21; --ink: #ececef; --muted: #9a9aa2; --line: #2e2e34;
+            --accent: #7c9cff; --accent-soft: #232b45; --now: #4a3f17; --err: #ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  form { display: flex; gap: 10px; flex-wrap: wrap; }
+  input[type=text] { flex: 1 1 360px; min-width: 0; padding: 12px 14px; font: inherit; color: inherit;
+                     background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+  input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button, .btn { font: inherit; padding: 11px 16px; border-radius: 10px; border: 1px solid var(--line);
+                 background: var(--panel); color: inherit; cursor: pointer; white-space: nowrap; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .55; cursor: default; }
+  .hint { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+  #status { margin-top: 14px; font-size: 15px; display: none; align-items: center; gap: 10px; }
+  #status.error { color: var(--err); }
+  .spin { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent);
+          border-radius: 50%; animation: spin 0.8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #result { display: none; margin-top: 22px; }
+  .head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
+  .head h2 { margin: 0; font-size: 22px; }
+  .meta { color: var(--muted); font-size: 14px; }
+  .stats { display: flex; gap: 22px; margin-top: 10px; }
+  .stat b { display: block; font-size: 20px; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .note { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-top: 14px; }
+  audio { width: 100%; margin-top: 16px; }
+  .controls { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; margin-top: 14px; font-size: 15px; }
+  .group { display: flex; align-items: center; gap: 6px; }
+  .group button { padding: 6px 11px; }
+  .group output { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+  select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--panel); color: inherit; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .chip { background: var(--accent-soft); border-radius: 999px; padding: 3px 12px; font-weight: 600; font-size: 15px; }
+
+  #sheet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 18px;
+           border-left: 2px solid var(--ink); }
+  @media (max-width: 640px) { #sheet { grid-template-columns: repeat(2, 1fr); } }
+  .bar { display: grid; grid-template-columns: repeat(4, 1fr); border-right: 2px solid var(--ink);
+         border-bottom: 1px solid var(--line); min-height: 56px; cursor: pointer; position: relative; }
+  .bar .num { position: absolute; top: 2px; left: 5px; font-size: 10px; color: var(--muted); }
+  .beat { padding: 20px 4px 8px 6px; font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden;
+          text-overflow: ellipsis; }
+  .beat.cont { color: var(--muted); font-weight: 500; }
+  .beat.now { background: var(--now); }
+  .bar.pickup { border-right-style: dashed; }
+  .legend { color: var(--muted); font-size: 13px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chord Finder</h1>
+  <p class="sub">Paste a YouTube, Spotify, OneDrive, Google Drive or Dropbox link, or just type a song name.</p>
+
+  <div class="card">
+    <form id="form">
+      <input type="text" id="url" placeholder="https://youtu.be/…  or  Way Maker Leeland" autocomplete="off">
+      <button class="primary" id="go" type="submit">Find chords</button>
+      <label class="btn" for="file">Upload file</label>
+      <input type="file" id="file" accept="audio/*,video/*" hidden>
+    </form>
+    <p class="hint">Shared cloud files must be set to "Anyone with the link can view". Analysis takes about 15–60 seconds.</p>
+    <div id="status"><div class="spin"></div><span id="statusText"></span></div>
+  </div>
+
+  <section id="result" class="card">
+    <div class="head">
+      <div>
+        <h2 id="title"></h2>
+        <div class="meta" id="source"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="key"></b><span>Key</span></div>
+        <div class="stat"><b id="tempo"></b><span>BPM</span></div>
+        <div class="stat"><b id="shapes"></b><span>Play shapes in</span></div>
+      </div>
+    </div>
+    <div class="note" id="note" hidden></div>
+    <audio id="audio" controls preload="auto"></audio>
+
+    <div class="controls">
+      <div class="group">Transpose
+        <button type="button" data-t="-1" aria-label="Transpose down">−</button>
+        <output id="tval">0</output>
+        <button type="button" data-t="1" aria-label="Transpose up">+</button>
+      </div>
+      <div class="group">Capo
+        <select id="capo"></select>
+        <span class="meta" id="capoHint"></span>
+      </div>
+      <label class="group"><input type="checkbox" id="simple"> Simple chords</label>
+      <label class="group"><input type="checkbox" id="follow" checked> Follow playback</label>
+      <button type="button" id="copy">Copy chart</button>
+    </div>
+
+    <div class="chips" id="chips"></div>
+    <div id="sheet"></div>
+    <p class="legend">Each box is one bar of 4 beats. Grey names show the chord carrying on from the bar before. Click a bar to jump there.
+      The chords are generated automatically: check them by ear.</p>
+  </section>
+</main>
+
+<script>
+const SHARP = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const FLAT  = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+const FLAT_MAJORS = new Set([5, 10, 3, 8, 1, 6]);
+const EASY = { "": [0, 2, 4, 7, 9], "m": [9, 4, 2], "7": [0, 2, 4, 7, 9, 11], "m7": [9, 4, 2],
+               "maj7": [0, 5, 7], "sus2": [2, 9], "sus4": [2, 9, 4] };
+const SIMPLE = { "7": "", "maj7": "", "m7": "m" };
+
+const $ = id => document.getElementById(id);
+let data = null, transpose = 0, beatEls = [], lastNow = -1;
+
+// ---------- chord helpers
+const mod = n => ((n % 12) + 12) % 12;
+function useFlats(tonic, mode) { return FLAT_MAJORS.has(mode === "minor" ? mod(tonic + 3) : mod(tonic)); }
+function capo() { return +$("capo").value || 0; }
+function label(b) {
+  if (b.root === null) return "N.C.";
+  const shift = transpose - capo();
+  const flats = useFlats(data.key.tonic + shift, data.key.mode);
+  const names = flats ? FLAT : SHARP;
+  const simple = $("simple").checked;
+  const q = simple && b.quality in SIMPLE ? SIMPLE[b.quality] : b.quality;
+  let s = names[mod(b.root + shift)] + q;
+  if (!simple && b.bass !== null && b.bass !== b.root) s += "/" + names[mod(b.bass + shift)];
+  return s;
+}
+function keyName(shift) {
+  const t = data.key.tonic + shift;
+  return (useFlats(t, data.key.mode) ? FLAT : SHARP)[mod(t)] + (data.key.mode === "minor" ? "m" : "");
+}
+function suggestCapo() {
+  let best = 0, bestScore = -1;
+  for (let c = 0; c <= 7; c++) {
+    let score = 0;
+    for (const s of data.segments) {
+      if (s.root === null) continue;
+      const q = SIMPLE[s.quality] ?? s.quality;
+      if ((EASY[q] || []).includes(mod(s.root + transpose - c))) score += s.beats;
+    }
+    if (score > bestScore * 1.08) { best = c; bestScore = score; }  // only go higher if clearly easier
+  }
+  return best;
+}
+
+// ---------- bars
+function bars() {
+  const beats = data.beats, off = data.downbeat_offset, out = [];
+  if (off > 0) out.push({ pickup: true, idx: [...Array(off).keys()] });
+  for (let i = off; i < beats.length; i += 4)
+    out.push({ idx: [...Array(Math.min(4, beats.length - i)).keys()].map(k => i + k) });
+  return out;
+}
+function render() {
+  const sheet = $("sheet");
+  sheet.innerHTML = ""; beatEls = []; lastNow = -1;
+  let prev = null, n = 0;
+  for (const bar of bars()) {
+    const el = document.createElement("div");
+    el.className = "bar" + (bar.pickup ? " pickup" : "");
+    el.innerHTML = `<span class="num">${bar.pickup ? "" : ++n}</span>`;
+    const slots = bar.pickup ? [...Array(4 - bar.idx.length).fill(null), ...bar.idx] : bar.idx;
+    slots.forEach((bi, k) => {
+      const c = document.createElement("div");
+      c.className = "beat";
+      if (bi !== null) {
+        const l = label(data.beats[bi]);
+        if (l !== prev) c.textContent = l;
+        else if (k === 0 || (bar.pickup && slots[k - 1] === null)) { c.textContent = l; c.classList.add("cont"); }
+        prev = l;
+        beatEls[bi] = c;
+      }
+      el.appendChild(c);
+    });
+    const first = bar.idx[0];
+    el.onclick = () => { $("audio").currentTime = data.beats[first].time; $("audio").play(); };
+    sheet.appendChild(el);
+  }
+  const used = [...new Set(data.segments.filter(s => s.root !== null).map(label))];
+  $("chips").innerHTML = used.map(u => `<span class="chip">${u}</span>`).join("");
+  $("tval").textContent = (transpose > 0 ? "+" : "") + transpose;
+  $("key").textContent = keyName(transpose);
+  $("shapes").textContent = capo() ? keyName(transpose - capo()) : "—";
+  const sug = suggestCapo();
+  $("capoHint").textContent = sug !== capo() ? `(easiest: capo ${sug})` : sug ? "(easiest)" : "";
+}
+
+// ---------- playback highlight
+function tick() {
+  if (data && beatEls.length) {
+    const t = $("audio").currentTime, beats = data.beats;
+    let lo = 0, hi = beats.length - 1, i = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (beats[m].time <= t) { i = m; lo = m + 1; } else hi = m - 1; }
+    if (i !== lastNow) {
+      if (lastNow >= 0 && beatEls[lastNow]) beatEls[lastNow].classList.remove("now");
+      if (i >= 0 && beatEls[i]) {
+        beatEls[i].classList.add("now");
+        if ($("follow").checked && !$("audio").paused)
+          beatEls[i].parentElement.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+      lastNow = i;
+    }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+// ---------- text export
+function chartText() {
+  const lines = [data.title, `Key: ${keyName(transpose)}   Tempo: ${data.tempo} BPM` +
+                 (capo() ? `   Capo ${capo()} (play ${keyName(transpose - capo())} shapes)` : ""), ""];
+  let row = [], prev = null;
+  for (const bar of bars()) {
+    const ls = bar.idx.map(i => label(data.beats[i]));
+    let cell;
+    if (new Set(ls).size === 1) cell = ls[0];
+    else cell = ls.map((l, k) => (k === 0 || l !== ls[k - 1]) ? l : ".").join(" ");
+    row.push(` ${cell.padEnd(10)}`);
+    if (row.length === 4) { lines.push("|" + row.join("|") + "|"); row = []; }
+  }
+  if (row.length) lines.push("|" + row.join("|") + "|");
+  return lines.join("\n");
+}
+
+// ---------- submit + poll
+function setStatus(text, kind) {
+  const s = $("status");
+  s.style.display = text ? "flex" : "none";
+  s.className = kind || "";
+  s.querySelector(".spin").style.display = kind === "error" ? "none" : "";
+  $("statusText").textContent = text || "";
+}
+async function start(body) {
+  $("go").disabled = true;
+  setStatus("Starting…");
+  try {
+    const r = await fetch("/api/analyze", { method: "POST", body });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || "Request failed");
+    while (true) {
+      await new Promise(res => setTimeout(res, 800));
+      const s = await (await fetch(`/api/jobs/${j.job_id}`)).json();
+      if (s.status === "done") { show(s.result); setStatus(""); break; }
+      if (s.status === "error" || s.detail) throw new Error(s.message || s.detail);
+      setStatus(s.message + "…");
+    }
+  } catch (e) {
+    setStatus(e.message, "error");
+  } finally {
+    $("go").disabled = false;
+  }
+}
+function show(result) {
+  data = result; transpose = 0;
+  $("title").textContent = result.title;
+  $("source").textContent = `${result.source} · ${Math.floor(result.duration / 60)}:${String(Math.round(result.duration % 60)).padStart(2, "0")}`;
+  $("tempo").textContent = Math.round(result.tempo);
+  $("note").hidden = !result.note; $("note").textContent = result.note || "";
+  $("audio").src = result.audio_url;
+  $("capo").value = 0;
+  $("result").style.display = "block";
+  render();
+  $("result").scrollIntoView({ behavior: "smooth" });
+}
+
+$("capo").innerHTML = [...Array(10).keys()].map(c => `<option value="${c}">${c || "None"}</option>`).join("");
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const fd = new FormData(); fd.append("url", $("url").value); start(fd);
+};
+$("file").onchange = () => {
+  if (!$("file").files[0]) return;
+  const fd = new FormData(); fd.append("file", $("file").files[0]); start(fd); $("file").value = "";
+};
+document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
+  transpose = Math.max(-11, Math.min(11, transpose + +b.dataset.t)); render();
+});
+$("capo").onchange = render;
+$("simple").onchange = render;
+$("copy").onclick = async () => {
+  await navigator.clipboard.writeText(chartText());
+  $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy chart", 1500);
+};
+</script>
+</body>
+</html>
