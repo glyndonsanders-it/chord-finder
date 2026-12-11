@@ -116,6 +116,11 @@ To find the chords, `chords.py` does the following:
 
 A chord that sounds only on the second half of a beat is shown in the same beat: `| Eb (/ Edim7) Fm7 / |`.
 
+On the page, **Detail** picks how much colour to show: Simple (C, Am, G), Standard (adds 7ths, sus and dim; the default)
+or Full jazz (9, 11, 13 and altered chords). **Bass notes** adds slash chords like C/E (off by default, so the chart
+shows what the piano or guitar plays). **Half speed** joins every two beats into one, for slow songs whose beat was
+detected at double speed.
+
 `tests/test_engine.py` synthesises a song with known chords and checks that the engine gets every one right,
 `tests/test_jazz.py` does the same for gospel, jazz and praise progressions full of extended and passing chords (with
 and without background noise), and `tests/test_structure.py` checks the sections: `python -m pytest tests`.

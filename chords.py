@@ -67,6 +67,16 @@ QUALITIES: dict[str, tuple[tuple[int, ...], tuple[float, ...], float]] = {
     "7sus4": ((0, 5, 7, 10),        (1.0, 0.85, 0.6, 0.85),         0.94),
     "9sus4": ((0, 2, 5, 7, 10),     (1.0, 0.8, 0.85, 0.5, 0.85),    0.93),
 }
+# Chords a player would treat as "the same chord, different colour"
+FAMILY = {q: f for f, qs in {
+    "major": ("", "maj7", "6", "add9", "6/9", "maj9", "sus2"),
+    "dominant": ("7", "9", "13", "7b9", "7#9", "7#5"),
+    "minor": ("m", "m7", "m6", "m9", "m11", "mmaj7"),
+    "sus": ("sus4", "7sus4", "9sus4"),
+    "dim": ("dim", "dim7"),
+    "half-dim": ("m7b5",),
+    "aug": ("aug",),
+}.items() for q in qs}
 DOMINANT = {"", "7", "9", "13", "7b9", "7#9", "7#5", "aug", "7sus4", "9sus4"}
 # chord tones that may be written as a slash bass (C/E, C7/Bb, G/B ...); 9ths, 11ths and 13ths are not
 SLASH_INTERVALS = {3, 4, 6, 7, 8, 10, 11}
@@ -431,6 +441,27 @@ def analyze(path: str, progress: Optional[Callable[[str], None]] = None) -> dict
             if e["split"]["root"] is None:
                 del e["split"]
         beat_list.append(e)
+
+    # A held chord is one chord. Melody notes, vocals and bass runs make the colour of a chord flicker
+    # (E, Eadd9, Emaj9, E ...) while the player keeps the same chord: give each such run the quality
+    # heard for most of it.
+    i = 0
+    while i < nb:
+        root, fam = beat_list[i]["root"], FAMILY.get(beat_list[i]["quality"])
+        j = i
+        while j + 1 < nb and not beat_list[j].get("split") and beat_list[j + 1]["root"] == root \
+                and FAMILY.get(beat_list[j + 1]["quality"]) == fam:
+            j += 1
+        if root is not None and j > i:
+            counts: dict[str, int] = {}
+            for e in beat_list[i:j + 1]:
+                counts[e["quality"]] = counts.get(e["quality"], 0) + 1
+            q = max(counts, key=lambda k: (counts[k], k == "" or k == "m"))
+            for e in beat_list[i:j + 1]:
+                if e["bass"] is not None and (e["bass"] - root) % 12 not in QUALITIES[q][0]:
+                    e["bass"] = None
+                e["quality"], e["label"] = q, chord_name(root, q, e["bass"], flats)
+        i = j + 1
 
     # Merge beats into segments (same chord and bass)
     segments = []

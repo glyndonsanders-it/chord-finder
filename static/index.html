@@ -216,7 +216,15 @@
       <div class="ctl" id="nashRow" hidden title="The key the Nashville numbers count from"><span class="lbl">1 =</span>
         <select id="nashKey"></select>
       </div>
-      <label class="ctl" title="Drop 7ths and slash bass notes"><input type="checkbox" id="simple"> Simple chords</label>
+      <div class="ctl" title="How much colour to show in each chord"><span class="lbl">Detail</span>
+        <select id="detail">
+          <option value="simple">Simple (C, Am, G)</option>
+          <option value="standard" selected>Standard (adds 7, sus, dim)</option>
+          <option value="full">Full jazz (9, 11, 13, alt)</option>
+        </select>
+      </div>
+      <label class="ctl" title="Show the bass note under a chord, like C/E. Off shows only what the piano or guitar plays"><input type="checkbox" id="slash"> Bass notes (C/E)</label>
+      <label class="ctl" title="Use when the song feels twice as fast as the BPM shown (each bar looks too short)"><input type="checkbox" id="half"> Half speed</label>
       <label class="ctl" id="lyricsRow"><input type="checkbox" id="showLyrics" checked> Show lyrics</label>
       <label class="ctl"><input type="checkbox" id="follow" checked> Follow playback</label>
       <label class="ctl" title="Click a bar to start a new section there; click a heading to rename or remove it"><input type="checkbox" id="editSections"> Edit sections</label>
@@ -248,6 +256,9 @@ const DEGREES_UP = ["1","#1","2","#2","3","4","#4","5","#5","6","#6","7"];   // 
 const EASY = { "": [0, 2, 4, 7, 9], "m": [9, 4, 2], "7": [0, 2, 4, 7, 9, 11], "m7": [9, 4, 2],
                "maj7": [0, 5, 7], "sus2": [2, 9], "sus4": [2, 9, 4] };
 // "Simple chords": every extended chord falls back to the plain chord a beginner would play
+// "Standard": what most piano and guitar charts write (7ths, sus, dim), without jazz extensions
+const STANDARD = { "9": "7", "13": "7", "7b9": "7", "7#9": "7", "7#5": "7", "maj9": "maj7", "m9": "m7", "m11": "m7",
+                   "add9": "", "6/9": "", "6": "", "sus2": "", "m6": "m", "mmaj7": "m", "9sus4": "7sus4" };
 const SIMPLE = { "7": "", "maj7": "", "6": "", "add9": "", "6/9": "", "9": "", "maj9": "", "13": "",
                  "7b9": "", "7#9": "", "m7": "m", "m6": "m", "m9": "m", "m11": "m", "mmaj7": "m",
                  "7sus4": "sus4", "9sus4": "sus4", "7#5": "aug", "dim7": "dim", "m7b5": "dim" };
@@ -256,7 +267,7 @@ const NASH_Q = { "dim": "°", "dim7": "°7", "m7b5": "ø7" };
 const PX_PER_SEC = 90;
 
 const $ = id => document.getElementById(id);
-let data = null, transpose = 0, shift = 0, nashOffset = 0, sections = [];
+let raw = null, data = null, transpose = 0, shift = 0, nashOffset = 0, sections = [];
 let labels = [], splits = [], beatEls = [], lastNow = -1, laneBlocks = [], barsCache = [], barOfBeat = [];
 
 // ---------- chord names
@@ -279,8 +290,10 @@ function keyName(shiftBy, tonicOffset = 0, mode = data.key.mode) {
   const t = data.key.tonic + shiftBy + tonicOffset;
   return (useFlats(data.key.tonic + shiftBy, data.key.mode) ? FLAT : SHARP)[mod(t)] + (mode === "minor" ? "m" : "");
 }
+const showBass = b => $("slash").checked && $("detail").value !== "simple" && b.bass !== null && b.bass !== b.root;
 function quality(b) {
-  return $("simple").checked && b.quality in SIMPLE ? SIMPLE[b.quality] : b.quality;
+  const d = $("detail").value;
+  return (d === "simple" ? SIMPLE[b.quality] : d === "standard" ? STANDARD[b.quality] : undefined) ?? b.quality;
 }
 function letterName(b) {
   if (b.root === null) return "N.C.";
@@ -289,7 +302,7 @@ function letterName(b) {
   const q = quality(b), r = mod(b.root + s);
   // passing diminished chords are a raised note: C#dim7 and G#dim7 in C, Edim7 in Eb
   let out = (q === "dim" || q === "dim7" ? SHARP[r] : names[r]) + q;
-  if (!$("simple").checked && b.bass !== null && b.bass !== b.root) out += "/" + names[mod(b.bass + s)];
+  if (showBass(b)) out += "/" + names[mod(b.bass + s)];
   return out;
 }
 function nashName(b) {
@@ -299,7 +312,7 @@ function nashName(b) {
   if (/^\d/.test(q)) q = `(${q})`;                  // 6(7), 5(13), b7(9): keeps the number readable
   const dim = quality(b) === "dim" || quality(b) === "dim7";
   let out = (dim ? DEGREES_UP : DEGREES)[mod(b.root - one)] + q;
-  if (!$("simple").checked && b.bass !== null && b.bass !== b.root) out += "/" + DEGREES[mod(b.bass - one)];
+  if (showBass(b)) out += "/" + DEGREES[mod(b.bass - one)];
   return out;
 }
 const chordName = b => nashville() ? nashName(b) : letterName(b);
@@ -709,8 +722,33 @@ async function start(body) {
     $("go").disabled = false;
   }
 }
+// ---------- half speed: two detected beats become one (for songs where the beat came out doubled)
+const chordKey = b => b ? `${b.root}|${b.quality}|${b.bass}` : "";
+function halfSpeed(r) {
+  const b = r.beats, n = b.length;
+  // pair the beats so that as few chord changes as possible fall between two paired beats
+  const between = off => b.filter((x, k) => k > 0 && (k - off) % 2 === 1 && chordKey(x) !== chordKey(b[k - 1].split || b[k - 1])).length;
+  const off = between(1) < between(0) ? 1 : 0;
+  const beats = [], lyrics = r.lyrics ? [] : null, strip = x => { const { split, ...rest } = x; return rest; };
+  if (off) { beats.push(b[0]); if (lyrics) lyrics.push(r.lyrics[0]); }
+  for (let i = off; i < n; i += 2) {
+    const m = strip(b[i]), second = b[i + 1];
+    if (second && chordKey(second) !== chordKey(b[i])) m.split = strip(second);
+    else if (b[i].split && chordKey(b[i].split) !== chordKey(b[i])) m.split = b[i].split;
+    beats.push(m);
+    if (lyrics) lyrics.push([r.lyrics[i], r.lyrics[i + 1]].filter(Boolean).join(" "));
+  }
+  const segments = [];
+  beats.forEach((x, k) => {
+    const last = segments[segments.length - 1];
+    if (last && chordKey(last) === chordKey(x) && !beats[k - 1].split) last.beats++;
+    else segments.push({ ...strip(x), beat_start: k, beats: 1 });
+  });
+  return { ...r, beats, segments, lyrics, tempo: r.tempo / 2, _off: off };
+}
+
 function show(result) {
-  data = result; transpose = 0; shift = 0; nashOffset = 0;
+  raw = data = result; transpose = 0; shift = 0; nashOffset = 0; $("half").checked = false;
   sections = (result.sections || []).map(s => ({ label: s.label, beat_start: s.beat_start }));
   $("title").textContent = result.title;
   $("source").textContent = `${result.source} · ${Math.floor(result.duration / 60)}:${String(Math.round(result.duration % 60)).padStart(2, "0")}`;
@@ -738,7 +776,20 @@ document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
 });
 document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { shift += +b.dataset.s; render(); });
 $("nashKey").onchange = () => { nashOffset = +$("nashKey").value; render(); };
-for (const id of ["capo", "simple", "mode", "showLyrics", "editSections"]) $(id).onchange = render;
+for (const id of ["capo", "detail", "slash", "mode", "showLyrics", "editSections"]) $(id).onchange = render;
+$("half").onchange = () => {
+  const half = $("half").checked;
+  if (half) data = halfSpeed(raw);
+  // move the section headings to the same place in the new beat numbering
+  const off = data._off || 0;
+  const toHalf = i => off ? (i === 0 ? 0 : Math.floor((i - 1) / 2) + 1) : Math.floor(i / 2);
+  const toFull = i => off ? (i === 0 ? 0 : (i - 1) * 2 + 1) : i * 2;
+  sections = sections.map(x => ({ ...x, beat_start: (half ? toHalf : toFull)(x.beat_start) }));
+  if (!half) data = raw;
+  shift = 0;
+  $("tempo").textContent = Math.round(data.tempo);
+  render();
+};
 $("meter").onchange = () => { shift = 0; render(); };
 $("mediaMode").onchange = applyMediaMode;
 $("pdf").onclick = downloadPdf;
