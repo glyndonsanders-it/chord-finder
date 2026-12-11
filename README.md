@@ -41,6 +41,14 @@ Paste a link to a song and get its chords as a bar-by-bar chart that follows the
 
 ## Easiest way on a Mac (install once)
 
+**One line, nothing to unzip:** open Terminal (⌘ Space, type "Terminal"), paste this and press Return:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/glyndonsanders-it/chord-finder/main/install.sh | bash
+```
+
+(This needs the GitHub repository to be public.) Or install from the ZIP:
+
 1. Download the ZIP from GitHub and double-click it to unzip.
 2. Double-click **Install Chord Finder.command** in the unzipped folder.
    - If the Mac says it can't check the file for malicious software: open **System Settings → Privacy & Security**,

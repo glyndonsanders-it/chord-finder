@@ -45,7 +45,7 @@ chmod +x "$APP/Contents/MacOS/launch"
 echo "  App:     $APP"
 echo ""
 echo "  Done. From now on, start Chord Finder from Launchpad or Spotlight (search \"Chord Finder\")."
-echo "  You can delete the downloaded ZIP and the unzipped folder."
+[ -z "$CF_ONE_LINE" ] && echo "  You can delete the downloaded ZIP and the unzipped folder."
 echo ""
 
 command -v open >/dev/null && open "$DEST"
