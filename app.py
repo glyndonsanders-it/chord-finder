@@ -150,6 +150,22 @@ def index():
     return FileResponse(os.path.join(HERE, "static", "index.html"))
 
 
+# The demo: the same page with a ready-made song and the guided tour. No sign-in, nothing to analyse.
+@app.get("/demo")
+def demo():
+    return FileResponse(os.path.join(HERE, "static", "index.html"))
+
+
+@app.get("/demo.json")
+def demo_data():
+    return FileResponse(os.path.join(HERE, "static", "demo.json"))
+
+
+@app.get("/demo.mp3")
+def demo_audio():
+    return FileResponse(os.path.join(HERE, "static", "demo.mp3"), media_type="audio/mpeg")
+
+
 if __name__ == "__main__":
     import uvicorn
 

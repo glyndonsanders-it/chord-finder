@@ -39,6 +39,14 @@ Paste a link to a song and get its chords as a bar-by-bar chart that follows the
 - Playback with the current beat highlighted, transpose ±11, capo with an "easiest capo" suggestion, "Simple chords"
   (drops 7ths and slash bass notes), and **Copy chart as text** in the same `| E / / / |` format.
 
+## Guided tour and demo
+
+The first time someone opens Chord Finder, a short guided tour walks through everything on the page, using a demo
+song. Take it again any time from **⚙ Settings → Take the tour**. The demo is at
+[localhost:8000/demo](http://localhost:8000/demo): a ready-made chart with the tour, no link or upload needed.
+Settings → **Copy the demo link** copies it to send to someone who has Chord Finder installed.
+The demo song is an original made for the tour; rebuild it with `python tools/make_demo.py`.
+
 ## Easiest way on a Mac (install once)
 
 **One line, nothing to unzip:** open Terminal (⌘ Space, type "Terminal"), paste this and press Return:

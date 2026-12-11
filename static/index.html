@@ -124,11 +124,52 @@
     .sec { margin-left: 26px; }
   }
   .legend { color: var(--muted); font-size: 13px; margin-top: 12px; }
+
+  /* top bar and settings menu */
+  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .settings { position: relative; }
+  .settings > button { display: flex; align-items: center; gap: 6px; }
+  .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 250px; padding: 6px;
+          background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+          box-shadow: 0 10px 30px rgba(0,0,0,.15); }
+  .menu button, .menu a { display: block; width: 100%; text-align: left; border: 0; border-radius: 8px; padding: 10px 12px;
+                          background: none; color: inherit; text-decoration: none; font: inherit; cursor: pointer; }
+  .menu button:hover, .menu a:hover { background: var(--accent-soft); }
+  .menu small { display: block; color: var(--muted); font-size: 13px; }
+  .demo-banner { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; font-size: 15px; }
+
+  /* guided tour */
+  #tourBlock { position: fixed; inset: 0; z-index: 1000; }
+  #tourHole { position: fixed; z-index: 1001; border-radius: 12px; pointer-events: none;
+              box-shadow: 0 0 0 9999px rgba(20, 20, 24, .55); transition: all .25s ease; }
+  #tourHole.center { left: 50% !important; top: 40% !important; width: 0 !important; height: 0 !important; }
+  #tourCard { position: fixed; z-index: 1002; width: min(360px, calc(100vw - 24px)); background: var(--panel);
+              color: var(--ink); border-radius: 16px; padding: 18px 18px 14px; box-shadow: 0 16px 40px rgba(0,0,0,.25);
+              transition: top .25s ease, left .25s ease; }
+  #tourCard h3 { margin: 0 34px 6px 0; font-size: 18px; }
+  #tourCard p { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
+  #tourCard .tclose { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; padding: 0;
+                      border-radius: 50%; font-size: 18px; line-height: 1; }
+  #tourCard .tfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #tourCard .tfoot button { padding: 8px 14px; }
+  #tourCard .tcount { color: var(--muted); font-size: 14px; }
+  #tourCard .ticon { font-size: 28px; line-height: 1; margin-bottom: 8px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Chord Finder</h1>
+  <div class="topbar">
+    <h1>Chord Finder</h1>
+    <div class="settings">
+      <button type="button" id="settingsBtn" aria-haspopup="true" aria-expanded="false">⚙ Settings</button>
+      <div class="menu" id="settingsMenu" hidden>
+        <button type="button" id="tourBtn">Take the tour<small>A quick walk through everything</small></button>
+        <a href="/demo" id="demoLink">Open the demo<small>A sample song with the tour, no setup needed</small></a>
+        <button type="button" id="copyDemo">Copy the demo link<small>Send it to someone who has Chord Finder</small></button>
+      </div>
+    </div>
+  </div>
+  <div class="demo-banner" id="demoBanner" hidden>You're viewing the <b>demo</b>. Paste a link or a song name below to find the chords of your own songs.</div>
   <p class="sub">Paste a YouTube, Spotify, OneDrive, Google Drive or Dropbox link, or just type a song name.</p>
 
   <div class="card">
@@ -246,6 +287,22 @@
       if the bar lines don't fall on the strong beats. Check the chords by ear.</p>
   </section>
 </main>
+
+<div id="tour" hidden>
+  <div id="tourBlock"></div>
+  <div id="tourHole"></div>
+  <div id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+    <button type="button" class="tclose" id="tourClose" aria-label="Close the tour">×</button>
+    <div class="ticon" id="tourIcon"></div>
+    <h3 id="tourTitle"></h3>
+    <p id="tourText"></p>
+    <div class="tfoot">
+      <button type="button" id="tourPrev">Previous</button>
+      <span class="tcount" id="tourCount"></span>
+      <button type="button" class="primary" id="tourNext">Next</button>
+    </div>
+  </div>
+</div>
 
 <script>
 const SHARP = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
@@ -747,7 +804,7 @@ function halfSpeed(r) {
   return { ...r, beats, segments, lyrics, tempo: r.tempo / 2, _off: off };
 }
 
-function show(result) {
+function show(result, opts = {}) {
   raw = data = result; transpose = 0; shift = 0; nashOffset = 0; $("half").checked = false;
   sections = (result.sections || []).map(s => ({ label: s.label, beat_start: s.beat_start }));
   $("title").textContent = result.title;
@@ -759,7 +816,7 @@ function show(result) {
   $("result").style.display = "block";
   render();
   setupMedia(result);
-  $("result").scrollIntoView({ behavior: "smooth" });
+  if (!opts.quiet) $("result").scrollIntoView({ behavior: "smooth" });
 }
 
 $("capo").innerHTML = [...Array(10).keys()].map(c => `<option value="${c}">${c || "None"}</option>`).join("");
@@ -797,6 +854,148 @@ $("copy").onclick = async () => {
   await navigator.clipboard.writeText(chartText());
   $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy chart as text", 1500);
 };
+// ---------- guided tour (starts by itself on the first visit; Settings → Take the tour; /demo)
+const ctl = id => $(id) && $(id).closest(".ctl");
+const TOUR = [
+  { icon: "🎹", title: "Welcome to Chord Finder!",
+    text: "Get the chords of any song as a bar-by-bar chart that plays along with the music. This tour shows you everything in about two minutes." },
+  { el: () => $("url"), icon: "🔗", title: "Paste a song",
+    text: "Paste a YouTube, Spotify, Apple Music, OneDrive, Google Drive or Dropbox link, or just type a song name and artist, like \"Way Maker Leeland\"." },
+  { el: () => document.querySelector('label[for="file"]'), icon: "📁", title: "Or upload a file",
+    text: "Have the song on your computer? Upload an audio or video file (mp3, wav, m4a, mp4 …)." },
+  { el: () => $("wantLyrics").closest("label"), icon: "🎤", title: "Lyrics",
+    text: "Leave this ticked to write out the sung words under the chords. Untick it if you only need the chords and want it faster." },
+  { el: () => $("go"), icon: "▶️", title: "Find chords",
+    text: "Press this and wait a minute or two. We've loaded a demo song so you can see what you get." },
+  { el: () => document.querySelector("#result .head"), result: true, icon: "🎵", title: "The song at a glance",
+    text: "The key, the speed (BPM), how many bars, and which chord shapes to play if you use a capo." },
+  { el: () => $("media"), result: true, icon: "🔊", title: "Play along",
+    text: "Play the song here. YouTube songs show the video. The chart follows the music as it plays." },
+  { el: () => document.querySelector(".tracker"), result: true, icon: "👀", title: "Now and Next",
+    text: "The chord you're on, the one coming next with a beat countdown, the section, and the words. The strip scrolls with the music." },
+  { el: () => $("sheet"), result: true, icon: "📄", title: "The chord chart",
+    text: "Four bars per line. Each / means one more beat of the same chord. Two chords in one beat, like (C C#dim7), means the second comes on the \"and\". Click any bar to jump there." },
+  { el: () => $("chips"), result: true, icon: "🎸", title: "Chords in this song",
+    text: "Every chord the song uses, so you can check the shapes before you start." },
+  { el: () => ctl("tval"), result: true, icon: "↕️", title: "Transpose",
+    text: "Change the key up or down to suit your voice or your band. All the chords move with it." },
+  { el: () => ctl("capo"), result: true, icon: "🎸", title: "Capo",
+    text: "Guitar players: pick a capo fret and the chart shows the shapes to play. The easiest capo is suggested." },
+  { el: () => document.querySelector("[data-s]").closest(".ctl"), result: true, icon: "📏", title: "Time and bar lines",
+    text: "Choose 4/4, 3/4, 6/8 or 2/4. If bar 1 doesn't start on the strong beat, move the bar lines with ◀ ▶." },
+  { el: () => ctl("mode"), result: true, icon: "🔢", title: "Letters or numbers",
+    text: "Show chords as letters (G, C, Em) or as Nashville numbers (1, 4, 6m), which stay the same in any key." },
+  { el: () => ctl("detail"), result: true, icon: "🎨", title: "Chord detail",
+    text: "Simple shows basic chords (C, Am, G). Standard adds 7ths, sus and dim chords. Full jazz shows every colour: 9ths, 11ths, 13ths and altered chords." },
+  { el: () => $("slash").closest("label"), result: true, icon: "🎚️", title: "Bass notes",
+    text: "Off: only the chords a piano or guitar plays. On: adds the bass note under a chord, like G/B." },
+  { el: () => $("half").closest("label"), result: true, icon: "🐢", title: "Half speed",
+    text: "If a slow song's bars look too short (the BPM is about double what you feel), tick Half speed." },
+  { el: () => $("editSections").closest("label"), result: true, icon: "✏️", title: "Sections",
+    text: "Intro, Verse and Chorus are a best guess. Tick Edit sections, then click a bar to start a section or click a heading to rename it." },
+  { el: () => document.querySelector(".actions"), result: true, icon: "🖨️", title: "Print or share",
+    text: "Download a PDF chart (A4 or Letter) or copy the chart as text to paste into a message." },
+  { el: () => $("settingsBtn"), icon: "⚙️", title: "Come back any time",
+    text: "Open Settings to take this tour again, open the demo, or copy the demo link to send to someone. That's it, enjoy playing!" },
+];
+const tour = { i: 0, active: false, loadedDemo: false };
+
+async function loadDemo() {
+  const r = await fetch("/demo.json");
+  show(await r.json(), { quiet: true });
+}
+async function startTour() {
+  $("settingsMenu").hidden = true;
+  tour.active = true; tour.i = 0;
+  $("tour").hidden = false;
+  showStep();
+}
+function endTour() {
+  tour.active = false;
+  $("tour").hidden = true;
+  localStorage.setItem("cf-tour-done", "1");
+  if (tour.loadedDemo && location.pathname !== "/demo") {   // put the page back the way it was
+    player.pauseAll(); $("result").style.display = "none"; data = raw = null; tour.loadedDemo = false;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+async function showStep() {
+  const st = TOUR[tour.i];
+  if (st.result && !data) { await loadDemo(); tour.loadedDemo = true; }
+  const el = st.el ? st.el() : null;
+  if (st.el && (!el || el.offsetParent === null)) return go(tour.forward === false ? -1 : 1);  // not on screen: skip
+  $("tourIcon").textContent = st.icon || "";
+  $("tourTitle").textContent = st.title;
+  $("tourText").textContent = st.text;
+  $("tourCount").textContent = `${tour.i + 1}/${TOUR.length}`;
+  $("tourPrev").textContent = tour.i === 0 ? "End tour" : "Previous";
+  $("tourNext").textContent = tour.i === TOUR.length - 1 ? "Finish" : "Next";
+  if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+  setTimeout(placeTour, el ? 380 : 0);
+  $("tourNext").focus({ preventScroll: true });
+}
+function placeTour() {
+  if (!tour.active) return;
+  const st = TOUR[tour.i], el = st.el ? st.el() : null, hole = $("tourHole"), card = $("tourCard");
+  const cw = card.offsetWidth, ch = card.offsetHeight, vw = innerWidth, vh = innerHeight, pad = 8, gap = 14;
+  if (!el) {
+    hole.classList.add("center");
+    card.style.left = (vw - cw) / 2 + "px"; card.style.top = Math.max(12, (vh - ch) / 2) + "px";
+    return;
+  }
+  hole.classList.remove("center");
+  const r = el.getBoundingClientRect();
+  Object.assign(hole.style, { left: r.left - pad + "px", top: r.top - pad + "px",
+                              width: r.width + 2 * pad + "px", height: r.height + 2 * pad + "px" });
+  let top = r.bottom + pad + gap;                                  // below the highlighted part …
+  if (top + ch > vh - 12) top = r.top - pad - gap - ch;            // … or above it …
+  let left = Math.min(Math.max(12, r.left + r.width / 2 - cw / 2), vw - cw - 12);
+  if (top < 12) {                                                  // … or, for a tall part like the chart,
+    top = Math.max(12, vh - ch - 12);                              //     in the bottom corner, off the chords
+    left = vw - cw - 12;
+  }
+  card.style.left = left + "px"; card.style.top = top + "px";
+}
+function go(step) {
+  tour.forward = step > 0;
+  const n = tour.i + step;
+  if (n < 0 || n >= TOUR.length) return endTour();
+  tour.i = n; showStep();
+}
+$("tourNext").onclick = () => go(1);
+$("tourPrev").onclick = () => tour.i === 0 ? endTour() : go(-1);
+$("tourClose").onclick = endTour;
+document.addEventListener("keydown", e => {
+  if (!tour.active) return;
+  if (e.key === "Escape") endTour();
+  else if (e.key === "ArrowRight") go(1);
+  else if (e.key === "ArrowLeft" && tour.i > 0) go(-1);
+});
+addEventListener("resize", placeTour);
+addEventListener("scroll", () => requestAnimationFrame(placeTour), { passive: true });
+
+// ---------- settings menu
+$("settingsBtn").onclick = e => {
+  e.stopPropagation();
+  const m = $("settingsMenu"); m.hidden = !m.hidden;
+  $("settingsBtn").setAttribute("aria-expanded", String(!m.hidden));
+};
+document.addEventListener("click", e => { if (!e.target.closest(".settings")) $("settingsMenu").hidden = true; });
+$("tourBtn").onclick = startTour;
+$("copyDemo").onclick = async () => {
+  const link = location.origin + "/demo";
+  try { await navigator.clipboard.writeText(link); $("copyDemo").firstChild.textContent = "Link copied!"; }
+  catch { prompt("Copy this link:", link); }
+  setTimeout(() => { $("copyDemo").firstChild.textContent = "Copy the demo link"; }, 2000);
+};
+
+// ---------- first visit and /demo
+if (location.pathname === "/demo") {
+  $("demoBanner").hidden = false;
+  loadDemo().then(() => setTimeout(startTour, 500));
+} else if (!localStorage.getItem("cf-tour-done")) {
+  setTimeout(startTour, 600);
+}
 </script>
 </body>
 </html>
