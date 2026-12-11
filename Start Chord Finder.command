@@ -18,6 +18,24 @@ fail() {
   exit 1
 }
 
+# 0. Get the newest version from GitHub (skipped quietly if offline or not available)
+UPDATE_URL="${CF_UPDATE_URL:-https://github.com/glyndonsanders-it/chord-finder/archive/refs/heads/main.zip}"
+if [ -z "$CF_UPDATED" ] && [ -z "$CF_NO_UPDATE" ]; then
+  tmp="$(mktemp -d)"
+  if curl -fsSL --max-time 30 -o "$tmp/latest.zip" "$UPDATE_URL" 2>/dev/null && unzip -q "$tmp/latest.zip" -d "$tmp/x" 2>/dev/null; then
+    src="$(find "$tmp/x" -mindepth 1 -maxdepth 1 -type d | head -1)"
+    cur="$(cat VERSION 2>/dev/null || echo 0)"
+    new="$(cat "$src/VERSION" 2>/dev/null || echo 0)"
+    if [ "$new" -gt "$cur" ] 2>/dev/null; then
+      echo "  Updating Chord Finder to version $new..."
+      cp -R "$src"/. ./ && chmod +x ./*.command 2>/dev/null
+      rm -rf "$tmp"
+      CF_UPDATED=1 exec bash "./Start Chord Finder.command"
+    fi
+  fi
+  rm -rf "$tmp"
+fi
+
 # 1. uv: a small tool that installs the right Python and the app's libraries
 if ! command -v uv >/dev/null 2>&1; then
   echo "  First run: installing the setup tool (uv)..."
