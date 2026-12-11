@@ -39,6 +39,14 @@ Paste a link to a song and get its chords as a bar-by-bar chart that follows the
 - Playback with the current beat highlighted, transpose ±11, capo with an "easiest capo" suggestion, "Simple chords"
   (drops 7ths and slash bass notes), and **Copy chart as text** in the same `| E / / / |` format.
 
+## Guided tour and demo
+
+The first time someone opens Chord Finder, a short guided tour walks through everything on the page, using a demo
+song. Take it again any time from **⚙ Settings → Take the tour**. The demo is at
+[localhost:8000/demo](http://localhost:8000/demo): a ready-made chart with the tour, no link or upload needed.
+Settings → **Copy the demo link** copies it to send to someone who has Chord Finder installed.
+The demo song is an original made for the tour; rebuild it with `python tools/make_demo.py`.
+
 ## Easiest way on a Mac (install once)
 
 **One line, nothing to unzip:** open Terminal (⌘ Space, type "Terminal"), paste this and press Return:
@@ -101,14 +109,29 @@ Open <http://localhost:8000>.
 To find the chords, `chords.py` does the following:
 
 1. Removes drums and transients (harmonic/percussive separation).
-2. Tracks the beat and measures, for every beat, how strongly each of the 12 notes is sounding (a "chroma" profile).
-3. Compares each beat against 96 chord templates (12 roots × major, minor, 7, maj7, m7, sus2, sus4, dim).
-4. Detects the key and slightly favours chords that belong to it.
-5. Smooths the result with a hidden Markov model, so chords don't flicker beat to beat.
-6. Checks the bass register for slash chords, and guesses where bar 1 falls.
+2. Tracks the beat, then splits every beat in half, so chords that land on the "and" and quick passing chords are
+   heard at their real time.
+3. Works out which notes are sounding in the chord register and in the bass, and removes piano and bass overtones
+   (a low G's overtones otherwise sound like a B and a D, which turns a plain G into Gmaj7).
+4. Scores every half beat against 26 chord types on all 12 roots: major, minor, 7, maj7, m7, 6, m6, add9, 6/9, 9, maj9,
+   m9, m11, 13, 7b9, 7#9, 7#5, aug, dim, dim7, m7b5, m(maj7), sus2, sus4, 7sus4 and 9sus4. The bass note picks the
+   root, which is what tells Am7 from C6.
+5. Detects the key (from the notes, then again from the chords found) and weights chord changes by how common they are
+   in gospel, jazz and worship: diatonic chords, secondary dominants (A7 in C), b7, b6 and b3 chords (Bb, Ab, Eb in C),
+   the iv chord (Fm), passing diminished chords (C#dim7, F#dim7) and tritone substitutes (Db7).
+6. Finds the most likely chord sequence (Viterbi), with changes more likely on the beat than between beats.
+7. Names slash chords beat by beat from the bass (C/E, Ab/C ...), and guesses where bar 1 falls.
 
-`tests/test_engine.py` synthesises a song with known chords and checks that the engine gets every one right, and
-`tests/test_structure.py` does the same for sections: `python tests/test_engine.py` and `python tests/test_structure.py`.
+A chord that sounds only on the second half of a beat is shown in the same beat: `| Eb (/ Edim7) Fm7 / |`.
+
+On the page, **Detail** picks how much colour to show: Simple (C, Am, G), Standard (adds 7ths, sus and dim; the default)
+or Full jazz (9, 11, 13 and altered chords). **Bass notes** adds slash chords like C/E (off by default, so the chart
+shows what the piano or guitar plays). **Half speed** joins every two beats into one, for slow songs whose beat was
+detected at double speed.
+
+`tests/test_engine.py` synthesises a song with known chords and checks that the engine gets every one right,
+`tests/test_jazz.py` does the same for gospel, jazz and praise progressions full of extended and passing chords (with
+and without background noise), and `tests/test_structure.py` checks the sections: `python -m pytest tests`.
 
 ## Accuracy: what to expect
 
