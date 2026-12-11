@@ -8,20 +8,22 @@
   :root {
     --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e3e1dc;
     --accent: #2f5bd3; --accent-soft: #e6ecfb; --now: #fff1c2; --err: #b3261e; --barline: #1d1d1f;
+    --lyric: #4a4a52; --block: #eef1f8; --block-now: #2f5bd3;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #141416; --panel: #1d1d21; --ink: #ececef; --muted: #9a9aa2; --line: #2e2e34;
-            --accent: #7c9cff; --accent-soft: #232b45; --now: #4a3f17; --err: #ff8a80; --barline: #b9b9c0; }
+            --accent: #7c9cff; --accent-soft: #232b45; --now: #4a3f17; --err: #ff8a80; --barline: #b9b9c0;
+            --lyric: #c4c4cc; --block: #262a36; --block-now: #5b7cf0; }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
          background: var(--bg); color: var(--ink); }
-  main { max-width: 1000px; margin: 0 auto; padding: 32px 20px 80px; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 80px; }
   h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.01em; }
   .sub { color: var(--muted); margin: 0 0 24px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
-  form { display: flex; gap: 10px; flex-wrap: wrap; }
+  form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   input[type=text] { flex: 1 1 360px; min-width: 0; padding: 12px 14px; font: inherit; color: inherit;
                      background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
   input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -30,6 +32,7 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   button:disabled { opacity: .55; cursor: default; }
   .hint { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+  .opt { display: flex; align-items: center; gap: 6px; font-size: 15px; }
   #status { margin-top: 14px; font-size: 15px; display: none; align-items: center; gap: 10px; }
   #status.error { color: var(--err); }
   .spin { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent);
@@ -44,7 +47,40 @@
   .stat b { display: block; font-size: 20px; }
   .stat span { color: var(--muted); font-size: 13px; }
   .note { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-top: 14px; }
-  audio { width: 100%; margin-top: 16px; }
+
+  /* Player + chord tracker: stays at the top while you scroll the chart */
+  #stage { background: var(--panel); margin: 16px -18px 0; padding: 12px 18px; z-index: 5;
+           border-bottom: 1px solid var(--line); }
+  @media (min-height: 640px) { #stage { position: sticky; top: 0; } }
+  .stage-grid { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 16px; align-items: center; }
+  .stage-grid.no-video { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 760px) { .stage-grid { grid-template-columns: minmax(0, 1fr); } }
+  .media { width: 100%; }
+  .media .frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; }
+  .media .frame > *, .media iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .media video { background: #000; }
+  audio { width: 100%; }
+  .media-switch { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); margin-top: 6px; }
+  .media-switch select { padding: 2px 6px; font-size: 14px; }
+
+  .tracker { min-width: 0; }
+  .nownext { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+  .nownext .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-right: 6px; }
+  #nowChord { font-size: 40px; font-weight: 800; line-height: 1.1; min-width: 2ch; display: inline-block; }
+  #nextChord { font-size: 24px; font-weight: 700; color: var(--muted); }
+  #nextIn { font-size: 14px; color: var(--muted); margin-left: 6px; }
+  #nowSection { font-size: 13px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .05em; }
+  .lane { position: relative; height: 52px; overflow: hidden; margin-top: 8px; border-radius: 8px; background: var(--bg); }
+  .track { position: absolute; top: 0; left: 0; height: 100%; will-change: transform; }
+  .blk { position: absolute; top: 14px; height: 34px; border-left: 2px solid var(--panel); background: var(--block);
+         border-radius: 4px; padding: 6px 8px; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; }
+  .blk.on { background: var(--block-now); color: #fff; }
+  .tick { position: absolute; top: 14px; height: 34px; width: 1px; background: var(--muted); opacity: .35; }
+  .stag { position: absolute; top: 0; font-size: 10px; font-weight: 700; color: var(--accent); text-transform: uppercase; white-space: nowrap; }
+  .playhead { position: absolute; top: 0; bottom: 0; left: 25%; width: 2px; background: var(--err); }
+  #lyricNow { min-height: 1.5em; margin-top: 6px; font-size: 17px; color: var(--lyric); font-style: italic;
+              white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #lyricNow b { color: var(--ink); font-style: italic; }
 
   .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px 22px;
               margin-top: 16px; font-size: 15px; }
@@ -58,25 +94,33 @@
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
   .chip { background: var(--accent-soft); border-radius: 999px; padding: 3px 12px; font-weight: 600; font-size: 15px; }
 
-  /* Chart: 4 bars per line, bar lines, beat slashes */
+  /* Chart: section headings, 4 bars per line, bar lines, beat slashes, lyrics under the bars */
   #sheet { margin-top: 18px; }
+  #sheet.editing .bar { cursor: copy; }
+  .sec { margin: 18px 0 4px 34px; font-weight: 800; font-size: 14px; letter-spacing: .06em; text-transform: uppercase;
+         color: var(--accent); cursor: default; }
+  #sheet.editing .sec { cursor: text; text-decoration: underline dotted; }
+  .sec:first-child { margin-top: 4px; }
   .line { display: grid; grid-template-columns: 34px repeat(4, 1fr); align-items: stretch; }
   .line.gap { margin-bottom: 14px; }
   .mnum { font-size: 11px; color: var(--muted); text-align: right; padding: 0 8px 0 0; align-self: center; }
-  .bar { display: flex; border-left: 2px solid var(--barline); min-height: 50px; cursor: pointer; align-items: center; }
+  .bar { display: flex; flex-direction: column; border-left: 2px solid var(--barline); min-height: 50px; cursor: pointer; min-width: 0; }
   .bar:last-child { border-right: 2px solid var(--barline); }
   .bar:hover { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+  .beats { display: flex; flex: 1; min-height: 44px; }
   .beat { flex: 1 1 0; min-width: 0; padding: 6px 4px 6px 8px; font-weight: 700; font-size: 17px; white-space: nowrap;
-          align-self: stretch; display: flex; align-items: center; }
+          display: flex; align-items: center; }
   .beat:not(.slash) { flex: 1 0 auto; }   /* chord names never get cut off; slashes give way */
   .beat.slash { color: var(--muted); font-weight: 400; }
   .beat.now { background: var(--now); }
+  .lyr { font-size: 13.5px; font-style: italic; color: var(--lyric); padding: 0 6px 6px 8px; line-height: 1.3; }
   .line.last .bar:last-child { border-right: 5px double var(--barline); }
   @media (max-width: 640px) {
     .line { grid-template-columns: 26px repeat(2, 1fr); }
     .line .bar:nth-child(3) { border-right: 2px solid var(--barline); }
     .line .bar:nth-child(4) { grid-column: 2; }
     .beat { font-size: 15px; padding-left: 6px; }
+    .sec { margin-left: 26px; }
   }
   .legend { color: var(--muted); font-size: 13px; margin-top: 12px; }
 </style>
@@ -92,8 +136,9 @@
       <button class="primary" id="go" type="submit">Find chords</button>
       <label class="btn" for="file">Upload file</label>
       <input type="file" id="file" accept="audio/*,video/*" hidden>
+      <label class="opt" title="Write out the sung words. Adds about a minute; the first time also downloads a speech model."><input type="checkbox" id="wantLyrics" checked> Lyrics</label>
     </form>
-    <p class="hint">Shared cloud files must be set to "Anyone with the link can view". Analysis takes about 15–60 seconds.</p>
+    <p class="hint">Shared cloud files must be set to "Anyone with the link can view". Analysis takes about 1–2 minutes with lyrics.</p>
     <div id="status"><div class="spin"></div><span id="statusText"></span></div>
   </div>
 
@@ -111,7 +156,33 @@
       </div>
     </div>
     <div class="note" id="note" hidden></div>
-    <audio id="audio" controls preload="auto"></audio>
+
+    <div id="stage">
+      <div class="stage-grid" id="stageGrid">
+        <div class="media" id="media">
+          <div class="frame" id="frame">
+            <div id="yt"></div>
+            <video id="video" controls playsinline preload="auto" hidden></video>
+          </div>
+          <audio id="audio" controls preload="auto"></audio>
+          <div class="media-switch" id="mediaSwitch" hidden>Play
+            <select id="mediaMode">
+              <option value="video">Video</option>
+              <option value="audio">Audio only</option>
+            </select>
+          </div>
+        </div>
+        <div class="tracker">
+          <div class="nownext">
+            <span><span class="lbl">Now</span><b id="nowChord">–</b></span>
+            <span><span class="lbl">Next</span><b id="nextChord">–</b><span id="nextIn"></span></span>
+            <span id="nowSection"></span>
+          </div>
+          <div class="lane" id="lane"><div class="track" id="track"></div><div class="playhead"></div></div>
+          <div id="lyricNow"></div>
+        </div>
+      </div>
+    </div>
 
     <div class="controls">
       <div class="ctl"><span class="lbl">Transpose</span>
@@ -145,7 +216,9 @@
         <select id="nashKey"></select>
       </div>
       <label class="ctl" title="Drop 7ths and slash bass notes"><input type="checkbox" id="simple"> Simple chords</label>
+      <label class="ctl" id="lyricsRow"><input type="checkbox" id="showLyrics" checked> Show lyrics</label>
       <label class="ctl"><input type="checkbox" id="follow" checked> Follow playback</label>
+      <label class="ctl" title="Click a bar to start a new section there; click a heading to rename or remove it"><input type="checkbox" id="editSections"> Edit sections</label>
     </div>
 
     <div class="actions">
@@ -159,8 +232,9 @@
 
     <div class="chips" id="chips"></div>
     <div id="sheet"></div>
-    <p class="legend">Use ◀ ▶ next to "Bar start" if the bar lines don't fall on the song's strong beats. Four bars per line; each <b>/</b> is one beat of the chord before it. Click a bar to jump there.
-      The chords are generated automatically: check them by ear.</p>
+    <p class="legend">Four bars per line; each <b>/</b> is one beat of the chord before it. Click a bar to jump there.
+      Sections and lyrics are a best guess: tick <b>Edit sections</b> to fix the headings, and use ◀ ▶ next to "Bar start"
+      if the bar lines don't fall on the strong beats. Check the chords by ear.</p>
   </section>
 </main>
 
@@ -172,23 +246,25 @@ const DEGREES = ["1","b2","2","b3","3","4","#4","5","b6","6","b7","7"];
 const EASY = { "": [0, 2, 4, 7, 9], "m": [9, 4, 2], "7": [0, 2, 4, 7, 9, 11], "m7": [9, 4, 2],
                "maj7": [0, 5, 7], "sus2": [2, 9], "sus4": [2, 9, 4] };
 const SIMPLE = { "7": "", "maj7": "", "m7": "m" };
+const PX_PER_SEC = 90;
 
 const $ = id => document.getElementById(id);
-let data = null, transpose = 0, shift = 0, nashOffset = 0, labels = [], beatEls = [], lastNow = -1;
+let data = null, transpose = 0, shift = 0, nashOffset = 0, sections = [];
+let labels = [], beatEls = [], lastNow = -1, laneBlocks = [], barsCache = [], barOfBeat = [];
 
 // ---------- chord names
 const mod = (n, m = 12) => ((n % m) + m) % m;
 const meter = () => +$("meter").value;
 const capo = () => +$("capo").value || 0;
 const nashville = () => $("mode").value === "nashville";
+const showLyrics = () => !!(data && data.lyrics) && $("showLyrics").checked;
 function useFlats(tonic, mode) { return FLAT_MAJORS.has(mode === "minor" ? mod(tonic + 3) : mod(tonic)); }
 function keyName(shiftBy, tonicOffset = 0, mode = data.key.mode) {
   const t = data.key.tonic + shiftBy + tonicOffset;
   return (useFlats(data.key.tonic + shiftBy, data.key.mode) ? FLAT : SHARP)[mod(t)] + (mode === "minor" ? "m" : "");
 }
 function quality(b) {
-  const simple = $("simple").checked;
-  return simple && b.quality in SIMPLE ? SIMPLE[b.quality] : b.quality;
+  return $("simple").checked && b.quality in SIMPLE ? SIMPLE[b.quality] : b.quality;
 }
 function letterName(b) {
   if (b.root === null) return "N.C.";
@@ -222,8 +298,7 @@ function suggestCapo() {
   return best;
 }
 
-// ---------- bars and lines
-// Where does bar 1 start? Pick the beat phase on which most chord changes land, plus the user's nudge.
+// ---------- bars, sections and lines
 function phase() {
   const m = meter();
   const changes = data.segments.slice(1).filter(s => s.root !== null).map(s => s.beat_start);
@@ -242,40 +317,80 @@ function bars() {
     out.push({ num: ++num, idx: [...Array(Math.min(m, n - i)).keys()].map(k => i + k) });
   return out;
 }
-// "E / / /", "A / B /": the chord name at the start of each bar and wherever it changes, "/" otherwise
 function tokens(bar) {
   return bar.idx.map((bi, k) => (k === 0 || labels[bi] !== labels[bar.idx[k - 1]]) ? labels[bi] : "/");
 }
-// The pickup (beats before bar 1) gets its own line; then 4 bars per line
+function barLyrics(bar) {
+  return showLyrics() ? bar.idx.map(i => data.lyrics[i]).filter(Boolean).join(" ") : "";
+}
+// Which bar each section starts on (the bar that contains its first beat)
+function sectionStarts(bs) {
+  const map = new Map();
+  for (const s of [...sections].sort((a, b) => a.beat_start - b.beat_start)) {
+    const k = bs.findIndex(b => b.idx[0] <= s.beat_start && s.beat_start <= b.idx[b.idx.length - 1]);
+    if (k >= 0) map.set(k, s);
+  }
+  return map;
+}
+// The pickup gets its own line; a section always starts a new line; otherwise 4 bars per line
 function lines() {
-  const bs = bars(), out = [];
-  let i = 0;
-  if (bs.length && bs[0].num === null) { out.push({ num: null, bars: [bs[0]] }); i = 1; }
-  for (; i < bs.length; i += 4) out.push({ num: bs[i].num, bars: bs.slice(i, i + 4) });
+  const bs = barsCache, starts = sectionStarts(bs), out = [];
+  let cur = null;
+  bs.forEach((bar, k) => {
+    const sec = starts.get(k);
+    if (!cur || cur.bars.length === 4 || sec || bar.num === null || cur.bars[0].num === null) {
+      cur = { num: bar.num, bars: [], heading: sec ? sec.label : null, section: sec || null };
+      out.push(cur);
+    }
+    cur.bars.push(bar);
+  });
   return out;
+}
+function sectionAt(beat) {
+  let cur = null;
+  for (const s of sections) if (s.beat_start <= beat && (!cur || s.beat_start >= cur.beat_start)) cur = s;
+  return cur;
 }
 
 // ---------- render
 function render() {
   labels = data.beats.map(chordName);
-  const sheet = $("sheet"), ls = lines();
-  sheet.innerHTML = ""; beatEls = []; lastNow = -1;
+  barsCache = bars();
+  barOfBeat = [];
+  barsCache.forEach((b, k) => b.idx.forEach(i => barOfBeat[i] = k));
+  const sheet = $("sheet"), ls = lines(), editing = $("editSections").checked;
+  sheet.innerHTML = ""; sheet.classList.toggle("editing", editing); beatEls = []; lastNow = -1;
+  const hasSections = sections.length > 0;
   ls.forEach((line, li) => {
+    if (line.heading) {
+      const h = document.createElement("div");
+      h.className = "sec"; h.textContent = line.heading;
+      h.onclick = () => { if ($("editSections").checked) editSection(line.section); };
+      sheet.appendChild(h);
+    }
     const row = document.createElement("div");
-    row.className = "line" + (line.num && (line.num - 1) % 16 === 12 ? " gap" : "") + (li === ls.length - 1 ? " last" : "");
+    row.className = "line" + (!hasSections && line.num && (line.num - 1) % 16 === 12 ? " gap" : "") + (li === ls.length - 1 ? " last" : "");
     row.innerHTML = `<span class="mnum">${line.num ?? "pickup"}</span>`;
     for (const bar of line.bars) {
       const el = document.createElement("div");
       el.className = "bar";
       el.title = bar.num ? `Bar ${bar.num}` : "Pickup";
+      const beatsEl = document.createElement("div");
+      beatsEl.className = "beats";
       tokens(bar).forEach((t, k) => {
         const c = document.createElement("div");
         c.className = "beat" + (t === "/" ? " slash" : "");
         c.textContent = t;
         beatEls[bar.idx[k]] = c;
-        el.appendChild(c);
+        beatsEl.appendChild(c);
       });
-      el.onclick = () => { $("audio").currentTime = data.beats[bar.idx[0]].time; $("audio").play(); };
+      el.appendChild(beatsEl);
+      const lyr = barLyrics(bar);
+      if (lyr) { const l = document.createElement("div"); l.className = "lyr"; l.textContent = lyr; el.appendChild(l); }
+      el.onclick = () => {
+        if ($("editSections").checked) return addSection(bar);
+        player.seek(data.beats[bar.idx[0]].time);
+      };
       row.appendChild(el);
     }
     sheet.appendChild(row);
@@ -287,39 +402,193 @@ function render() {
   $("tval").textContent = (transpose > 0 ? "+" : "") + transpose;
   $("key").textContent = keyName(transpose);
   $("shapes").textContent = capo() ? keyName(transpose - capo()) : "—";
-  $("barCount").textContent = bars().filter(b => b.num).length;
+  $("barCount").textContent = barsCache.filter(b => b.num).length;
   const sug = suggestCapo();
   $("capoHint").textContent = sug !== capo() ? `(easiest: capo ${sug})` : sug ? "(easiest)" : "";
 
-  // "1 =" choices, named in the transposed key
   $("nashRow").hidden = !nashville();
-  const opts = [...Array(12).keys()].map(o => {
+  $("nashKey").innerHTML = [...Array(12).keys()].map(o => {
     let label = keyName(transpose, o, "major");
     if (o === 0) label = keyName(transpose) + "  (song key)";
     else if (data.key.mode === "minor" && o === 3) label += "  (relative major)";
     return `<option value="${o}">${label}</option>`;
-  });
-  $("nashKey").innerHTML = opts.join("");
+  }).join("");
   $("nashKey").value = nashOffset;
+  buildLane();
 }
 
-// ---------- playback highlight
+// ---------- section editing
+function addSection(bar) {
+  const name = prompt(`Start a new section at ${bar.num ? "bar " + bar.num : "the pickup"}. Name it:`, "Verse");
+  if (!name || !name.trim()) return;
+  sections = sections.filter(s => !bar.idx.includes(s.beat_start));
+  sections.push({ label: name.trim(), beat_start: bar.idx[0] });
+  render();
+}
+function editSection(sec) {
+  const name = prompt(`Rename "${sec.label}" (leave empty to remove this heading):`, sec.label);
+  if (name === null) return;
+  if (name.trim()) sec.label = name.trim(); else sections = sections.filter(s => s !== sec);
+  render();
+}
+
+// ---------- the moving chord strip
+function buildLane() {
+  const track = $("track");
+  track.innerHTML = ""; laneBlocks = [];
+  const beats = data.beats, end = data.duration;
+  let i = 0;
+  while (i < beats.length) {
+    let j = i;
+    while (j + 1 < beats.length && labels[j + 1] === labels[i]) j++;
+    const t0 = beats[i].time, t1 = j + 1 < beats.length ? beats[j + 1].time : end;
+    const el = document.createElement("div");
+    el.className = "blk";
+    el.style.left = (t0 * PX_PER_SEC) + "px";
+    el.style.width = Math.max(4, (t1 - t0) * PX_PER_SEC) + "px";
+    el.textContent = labels[i];
+    track.appendChild(el);
+    laneBlocks.push({ el, from: i, to: j });
+    i = j + 1;
+  }
+  for (const bar of barsCache) {
+    const t = document.createElement("div");
+    t.className = "tick"; t.style.left = (beats[bar.idx[0]].time * PX_PER_SEC) + "px";
+    track.appendChild(t);
+  }
+  for (const s of sections) {
+    const t = document.createElement("div");
+    t.className = "stag"; t.textContent = s.label;
+    t.style.left = (beats[Math.min(s.beat_start, beats.length - 1)].time * PX_PER_SEC + 3) + "px";
+    track.appendChild(t);
+  }
+  track.style.width = (end * PX_PER_SEC + 400) + "px";
+}
+
+// ---------- one player for YouTube, video files and audio
+const player = {
+  mode: "audio", yt: null, ytReady: false, ytT: 0, ytAt: 0,
+  el() { return this.mode === "video" ? $("video") : $("audio"); },
+  time() {
+    if (this.mode === "youtube") {
+      if (!this.ytReady) return 0;
+      const t = this.yt.getCurrentTime() || 0, now = performance.now();
+      if (t !== this.ytT) { this.ytT = t; this.ytAt = now; }
+      // YouTube reports time in coarse steps; fill the gaps so the highlight moves smoothly
+      return this.playing() ? this.ytT + Math.min(0.5, (now - this.ytAt) / 1000) : t;
+    }
+    return this.el().currentTime;
+  },
+  playing() {
+    if (this.mode === "youtube") return this.ytReady && this.yt.getPlayerState() === 1;
+    return !this.el().paused;
+  },
+  seek(t) {
+    if (this.mode === "youtube") { if (this.ytReady) { this.yt.seekTo(t, true); this.yt.playVideo(); } return; }
+    this.el().currentTime = t; this.el().play();
+  },
+  pauseAll() {
+    $("audio").pause(); $("video").pause();
+    if (this.ytReady) try { this.yt.pauseVideo(); } catch (e) {}
+  },
+};
+let ytApi = null;
+function loadYouTubeApi() {
+  if (!ytApi) ytApi = new Promise(res => {
+    window.onYouTubeIframeAPIReady = () => res(window.YT);
+    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = () => res(null);
+    document.head.appendChild(s);
+  });
+  return ytApi;
+}
+async function setupMedia(result) {
+  player.pauseAll();
+  const hasYT = !!result.youtube_id, hasVideo = !!result.video_url;
+  $("mediaSwitch").hidden = !(hasYT || hasVideo);
+  $("mediaMode").value = (hasYT || hasVideo) ? "video" : "audio";
+  $("audio").src = result.audio_url;
+  $("video").removeAttribute("src");
+  if (hasVideo) $("video").src = result.video_url;
+  if (hasYT) {
+    const YT = await loadYouTubeApi();
+    if (!YT) { $("mediaMode").value = "audio"; $("mediaSwitch").hidden = true; }
+    else if (player.yt) player.yt.cueVideoById(result.youtube_id);
+    else player.yt = new YT.Player("yt", {
+      videoId: result.youtube_id, playerVars: { rel: 0, playsinline: 1, modestbranding: 1 },
+      events: { onReady: () => { player.ytReady = true; } },
+    });
+  }
+  applyMediaMode();
+}
+function applyMediaMode() {
+  const want = $("mediaMode").value, hasYT = !!data.youtube_id, hasVideo = !!data.video_url;
+  const t = player.time();
+  player.pauseAll();
+  if (want === "video" && hasYT) player.mode = "youtube";
+  else if (want === "video" && hasVideo) player.mode = "video";
+  else player.mode = "audio";
+  const showFrame = player.mode !== "audio";
+  $("frame").hidden = !showFrame;
+  $("audio").hidden = showFrame;
+  $("video").hidden = player.mode !== "video";
+  const ytEl = document.getElementById("yt");
+  if (ytEl) ytEl.hidden = player.mode !== "youtube";
+  $("stageGrid").classList.toggle("no-video", !showFrame);
+  if (t > 0) {
+    if (player.mode === "youtube" && player.ytReady) player.yt.seekTo(t, true);
+    else if (player.mode !== "youtube") player.el().currentTime = t;
+  }
+}
+
+// ---------- every frame: highlight the beat, move the strip, show now/next and lyrics
+function beatIndexAt(t) {
+  const beats = data.beats;
+  let lo = 0, hi = beats.length - 1, i = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (beats[m].time <= t) { i = m; lo = m + 1; } else hi = m - 1; }
+  return i;
+}
 function tick() {
   if (data && beatEls.length) {
-    const t = $("audio").currentTime, beats = data.beats;
-    let lo = 0, hi = beats.length - 1, i = -1;
-    while (lo <= hi) { const m = (lo + hi) >> 1; if (beats[m].time <= t) { i = m; lo = m + 1; } else hi = m - 1; }
+    const t = player.time(), i = beatIndexAt(t);
+    const laneW = $("lane").clientWidth;
+    $("track").style.transform = `translateX(${laneW * 0.25 - t * PX_PER_SEC}px)`;
     if (i !== lastNow) {
       if (lastNow >= 0 && beatEls[lastNow]) beatEls[lastNow].classList.remove("now");
-      if (i >= 0 && beatEls[i]) {
-        beatEls[i].classList.add("now");
-        if ($("follow").checked && !$("audio").paused)
-          beatEls[i].closest(".line").scrollIntoView({ block: "center", behavior: "smooth" });
+      for (const b of laneBlocks) b.el.classList.toggle("on", i >= b.from && i <= b.to);
+      if (i >= 0) {
+        if (beatEls[i]) {
+          beatEls[i].classList.add("now");
+          if ($("follow").checked && player.playing())
+            beatEls[i].closest(".line").scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+        $("nowChord").textContent = labels[i];
+        let j = i + 1;
+        while (j < labels.length && labels[j] === labels[i]) j++;
+        $("nextChord").textContent = j < labels.length ? labels[j] : "end";
+        $("nextIn").textContent = j < labels.length ? `in ${j - i} beat${j - i === 1 ? "" : "s"}` : "";
+        const sec = sectionAt(i);
+        $("nowSection").textContent = sec ? sec.label : "";
+        showLyricNow(i);
+      } else {
+        $("nowChord").textContent = "–"; $("nextChord").textContent = labels[0] || "–"; $("nextIn").textContent = "";
       }
       lastNow = i;
     }
   }
   requestAnimationFrame(tick);
+}
+function showLyricNow(i) {
+  const box = $("lyricNow");
+  if (!showLyrics()) { box.textContent = ""; return; }
+  const k = barOfBeat[i];
+  if (k === undefined) return;
+  const cur = barsCache[k].idx.map(b => data.lyrics[b]).filter(Boolean).join(" ");
+  const next = barsCache[k + 1] ? barsCache[k + 1].idx.map(b => data.lyrics[b]).filter(Boolean).join(" ") : "";
+  box.innerHTML = "";
+  const b = document.createElement("b"); b.textContent = cur;
+  box.appendChild(b);
+  if (next) box.appendChild(document.createTextNode("  " + next));
 }
 requestAnimationFrame(tick);
 
@@ -331,10 +600,15 @@ function infoParts() {
   return parts;
 }
 function chartText() {
-  const out = [data.title, infoParts().join("   "), ""];
-  lines().forEach((line, i) => {
+  const out = [data.title, infoParts().join("   ")];
+  const ls = lines();
+  if (!sections.length) out.push("");
+  ls.forEach(line => {
+    if (line.heading) out.push("", line.heading.toUpperCase());
     out.push("| " + line.bars.map(b => tokens(b).join(" ")).join(" | ") + " |");
-    if (line.num && (line.num - 1) % 16 === 12) out.push("");
+    const words = line.bars.map(barLyrics).filter(Boolean).join(" ");
+    if (words) out.push("  " + words);
+    if (!sections.length && line.num && (line.num - 1) % 16 === 12) out.push("");
   });
   return out.join("\n");
 }
@@ -342,11 +616,15 @@ async function downloadPdf() {
   const btn = $("pdf");
   btn.disabled = true; btn.textContent = "Making PDF…";
   try {
-    const chart = {
-      title: data.title, subtitle: data.source, info: infoParts(), paper: $("paper").value,
-      beats_per_bar: meter(),
-      rows: lines().map(l => ({ num: l.num, bars: l.bars.map(tokens) })),
-    };
+    const rows = [];
+    for (const l of lines()) {
+      if (l.heading) rows.push({ heading: l.heading });
+      const row = { num: l.num, bars: l.bars.map(tokens) };
+      if (showLyrics()) row.lyrics = l.bars.map(barLyrics);
+      rows.push(row);
+    }
+    const chart = { title: data.title, subtitle: data.source, info: infoParts(), paper: $("paper").value,
+                    beats_per_bar: meter(), rows };
     const r = await fetch("/api/pdf", { method: "POST", headers: { "Content-Type": "application/json" },
                                         body: JSON.stringify(chart) });
     if (!r.ok) throw new Error("Couldn't make the PDF");
@@ -372,6 +650,7 @@ function setStatus(text, kind) {
   $("statusText").textContent = text || "";
 }
 async function start(body) {
+  body.append("lyrics_on", $("wantLyrics").checked ? "1" : "0");
   $("go").disabled = true;
   setStatus("Starting…");
   try {
@@ -393,14 +672,16 @@ async function start(body) {
 }
 function show(result) {
   data = result; transpose = 0; shift = 0; nashOffset = 0;
+  sections = (result.sections || []).map(s => ({ label: s.label, beat_start: s.beat_start }));
   $("title").textContent = result.title;
   $("source").textContent = `${result.source} · ${Math.floor(result.duration / 60)}:${String(Math.round(result.duration % 60)).padStart(2, "0")}`;
   $("tempo").textContent = Math.round(result.tempo);
   $("note").hidden = !result.note; $("note").textContent = result.note || "";
-  $("audio").src = result.audio_url;
+  $("lyricsRow").hidden = !result.lyrics;
   $("capo").value = 0; $("meter").value = String(result.time_signature || 4);
   $("result").style.display = "block";
   render();
+  setupMedia(result);
   $("result").scrollIntoView({ behavior: "smooth" });
 }
 
@@ -418,8 +699,9 @@ document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
 });
 document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { shift += +b.dataset.s; render(); });
 $("nashKey").onchange = () => { nashOffset = +$("nashKey").value; render(); };
-for (const id of ["capo", "simple", "mode"]) $(id).onchange = render;
+for (const id of ["capo", "simple", "mode", "showLyrics", "editSections"]) $(id).onchange = render;
 $("meter").onchange = () => { shift = 0; render(); };
+$("mediaMode").onchange = applyMediaMode;
 $("pdf").onclick = downloadPdf;
 $("copy").onclick = async () => {
   await navigator.clipboard.writeText(chartText());

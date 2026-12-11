@@ -136,6 +136,8 @@ def analyze(path: str, progress: Optional[Callable[[str], None]] = None) -> dict
     beat_chroma = librosa.util.sync(chroma, beats, aggregate=np.median)[:, 1:]
     beat_bass = librosa.util.sync(bass, beats, aggregate=np.median)[:, 1:]
     beat_rms = librosa.util.sync(rms[np.newaxis, :], beats, aggregate=np.mean)[0, 1:]
+    mfcc = librosa.feature.mfcc(y=y, sr=SR, hop_length=HOP, n_mfcc=13)[:, :n]
+    beat_mfcc = librosa.util.sync(mfcc, beats, aggregate=np.mean)[:, 1:]
     beat_times = librosa.frames_to_time(beats, sr=SR, hop_length=HOP)
     nb = len(beat_times)
 
@@ -174,6 +176,7 @@ def analyze(path: str, progress: Optional[Callable[[str], None]] = None) -> dict
         lo, hi = played[0], played[-1] + 1
         end_time = beat_times[hi] if hi < nb else duration
         path_, beat_times, beat_bass = path_[lo:hi], beat_times[lo:hi], beat_bass[:, lo:hi]
+        beat_chroma, beat_mfcc, beat_rms = beat_chroma[:, lo:hi], beat_mfcc[:, lo:hi], beat_rms[lo:hi]
         nb = hi - lo
         duration_end = float(end_time)
     else:
@@ -228,4 +231,6 @@ def analyze(path: str, progress: Optional[Callable[[str], None]] = None) -> dict
         "beats": beat_list,
         "segments": segments,
         "chords_used": sorted(used, key=used.get, reverse=True),
+        # per-beat features for section detection (removed before the result is sent to the browser)
+        "_features": {"chroma": beat_chroma, "mfcc": beat_mfcc, "rms": beat_rms},
     }

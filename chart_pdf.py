@@ -8,7 +8,10 @@ screen) and posts it here as:
   "info": ["Key: E", "72 BPM", "4/4", "Capo 2 (play D shapes)"],
   "paper": "a4" | "letter",
   "beats_per_bar": 4,
-  "rows": [ {"num": 1 | null, "bars": [ ["E","/","/","/"], ["A","/","B","/"] ]}, ... ]
+  "rows": [ {"heading": "Verse 1"},
+            {"num": 1 | null, "bars": [ ["E","/","/","/"], ["A","/","B","/"] ],
+             "lyrics": ["words sung in bar 1", "words in bar 2"]},   # lyrics optional
+            ... ]
 }
 A row whose "num" is null is the pickup (the beats before bar 1).
 """
@@ -23,9 +26,12 @@ from reportlab.pdfgen import canvas
 MARGIN = 48
 GUTTER = 28          # room for the measure number
 ROW_H = 38
-GROUP_GAP = 12       # extra space after every 4 lines (16 bars)
+GROUP_GAP = 12       # extra space after every 4 lines (16 bars), when there are no section headings
+HEADING_H = 24
+LYRIC_H = 20         # extra height for a line of lyrics under the bars
 BOLD, REG = "Helvetica-Bold", "Helvetica"
 INK, MUTED, LINE = (0.1, 0.1, 0.12), (0.5, 0.5, 0.55), (0.25, 0.25, 0.28)
+ACCENT, LYRIC = (0.18, 0.36, 0.83), (0.28, 0.28, 0.32)
 FOOTER = "Chord Finder · chords detected automatically, check them by ear"
 
 
@@ -66,6 +72,23 @@ def _place(tokens: list[str], x: float, w: float, slots: int):
         if end <= right + 3:
             return placed
     return placed
+
+
+def _lyric(c, text: str, x: float, y: float, width: float):
+    """Lyrics under a bar: shrink a little to fit, then wrap onto a second line."""
+    size = 8.5
+    while size > 6.5 and stringWidth(text, "Helvetica-Oblique", size) > width:
+        size -= 0.5
+    lines = [text]
+    if stringWidth(text, "Helvetica-Oblique", size) > width:
+        words, first = text.split(), ""
+        while words and stringWidth((first + " " + words[0]).strip(), "Helvetica-Oblique", size) <= width:
+            first = (first + " " + words.pop(0)).strip()
+        lines = [first, _fit(" ".join(words), "Helvetica-Oblique", size, width, size)[0]]
+    c.setFillColorRGB(*LYRIC)
+    c.setFont("Helvetica-Oblique", size)
+    for k, ln in enumerate(lines[:2]):
+        c.drawString(x, y - k * (size + 1.5), ln)
 
 
 def render(chart: dict) -> bytes:
@@ -122,13 +145,34 @@ def render(chart: dict) -> bytes:
         c.drawRightString(W - MARGIN, MARGIN - 20, f"Page {page}")
 
     y = header(first=True)
+    has_headings = any(r.get("heading") for r in rows)
+    bar_rows = [k for k, r in enumerate(rows) if not r.get("heading")]
+    last_bar_row = bar_rows[-1] if bar_rows else -1
     numbered = 0
+
+    def new_page():
+        nonlocal page, y
+        footer()
+        c.showPage()
+        page += 1
+        y = header(first=False)
+
     for r, row in enumerate(rows):
-        if y - ROW_H < MARGIN:
-            footer()
-            c.showPage()
-            page += 1
-            y = header(first=False)
+        heading = row.get("heading")
+        if heading:
+            if y - HEADING_H - ROW_H < MARGIN:  # keep a heading with its first line
+                new_page()
+            y -= 6
+            c.setFillColorRGB(*ACCENT)
+            c.setFont(BOLD, 11)
+            c.drawString(MARGIN + GUTTER, y - 12, _fit(_clean(heading).upper(), BOLD, 11, W - 2 * MARGIN)[0])
+            y -= HEADING_H - 6
+            continue
+
+        lyr = [(_clean(t) if t else "") for t in (row.get("lyrics") or [])]
+        row_h = ROW_H + (LYRIC_H if any(lyr) else 0)
+        if y - row_h < MARGIN:
+            new_page()
         top, bottom = y - 4, y - ROW_H + 6
         baseline = bottom + (top - bottom) / 2 - 4
         x0 = MARGIN + GUTTER
@@ -139,7 +183,7 @@ def render(chart: dict) -> bytes:
         c.drawRightString(x0 - 8, baseline + 1, str(num) if num else "pickup")
 
         bars = row.get("bars", [])[:4]
-        last_row = r == len(rows) - 1
+        last_row = r == last_bar_row
         c.setStrokeColorRGB(*LINE)
         c.setLineWidth(1.2)
         c.line(x0, bottom, x0, top)
@@ -149,6 +193,8 @@ def render(chart: dict) -> bytes:
                 c.setFillColorRGB(*(MUTED if t == "/" else INK))
                 c.setFont(font, size)
                 c.drawString(px, baseline, t)
+            if b < len(lyr) and lyr[b]:
+                _lyric(c, lyr[b], bx + 7, bottom - 11, bar_w - 10)
             ex = bx + bar_w
             c.setStrokeColorRGB(*LINE)
             if last_row and b == len(bars) - 1:  # final bar line: thin + thick
@@ -159,12 +205,12 @@ def render(chart: dict) -> bytes:
             else:
                 c.setLineWidth(1.2)
                 c.line(ex, bottom, ex, top)
-        y -= ROW_H
-        if num:
+        y -= row_h
+        if num and not has_headings:
             numbered += 1
             if numbered % 4 == 0:
                 y -= GROUP_GAP
-        else:
+        elif not num:
             y -= 4
 
     footer()

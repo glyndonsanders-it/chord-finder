@@ -140,7 +140,7 @@ def _download_file(url: str, dest_dir: str) -> tuple[str, str]:
     return path, os.path.splitext(name)[0]
 
 
-def _yt_dlp(target: str, dest_dir: str, say: Callable[[str], None]) -> tuple[str, str]:
+def _yt_dlp(target: str, dest_dir: str, say: Callable[[str], None]) -> tuple[str, str, Optional[str]]:
     def hook(d):
         if d.get("status") == "downloading" and d.get("_percent_str"):
             say(f"Downloading audio {d['_percent_str'].strip()}")
@@ -172,7 +172,20 @@ def _yt_dlp(target: str, dest_dir: str, say: Callable[[str], None]) -> tuple[str
     title = info.get("title") or "Untitled"
     if info.get("uploader") and info.get("extractor_key", "").lower().startswith("youtube"):
         title = f"{title} — {info['uploader']}"
-    return os.path.join(dest_dir, files[0]), title
+    yt_id = info.get("id") if str(info.get("extractor_key", "")).lower().startswith("youtube") else None
+    return os.path.join(dest_dir, files[0]), title, yt_id
+
+
+def has_video(src: str) -> bool:
+    """True if the file has a real video stream (not just album art)."""
+    probe = FFMPEG.replace("ffmpeg", "ffprobe") if "ffprobe" not in FFMPEG else FFMPEG
+    if shutil.which(probe) or os.path.exists(probe):
+        res = subprocess.run([probe, "-v", "error", "-select_streams", "v", "-show_entries",
+                              "stream=codec_name:stream_disposition=attached_pic", "-of", "csv=p=0", src],
+                             capture_output=True, text=True)
+        return any(line and not line.endswith(",1") for line in res.stdout.splitlines())
+    res = subprocess.run([FFMPEG, "-hide_banner", "-i", src], capture_output=True, text=True)
+    return any("Video:" in ln and "attached pic" not in ln for ln in res.stderr.splitlines())
 
 
 def convert(src: str, dest_dir: str) -> tuple[str, str]:
@@ -198,8 +211,8 @@ def fetch(text: str, dest_dir: str, say: Callable[[str], None]) -> dict:
 
     if not _is_url(text):
         say(f'Searching YouTube for "{text}"')
-        path, title = _yt_dlp(f"ytsearch1:{text}", dest_dir, say)
-        return {"path": path, "title": title, "source": "YouTube search",
+        path, title, yt_id = _yt_dlp(f"ytsearch1:{text}", dest_dir, say)
+        return {"path": path, "title": title, "source": "YouTube search", "youtube_id": yt_id,
                 "note": "Found by search. If it's the wrong version, paste a direct link instead."}
 
     host = _host(text)
@@ -208,10 +221,10 @@ def fetch(text: str, dest_dir: str, say: Callable[[str], None]) -> dict:
         say("Reading song details from the streaming page")
         query = streaming_search_query(text)
         say(f'Finding "{query}" on YouTube')
-        path, title = _yt_dlp(f"ytsearch1:{query} audio", dest_dir, say)
+        path, title, yt_id = _yt_dlp(f"ytsearch1:{query} audio", dest_dir, say)
         note = (f'Spotify/Apple Music audio can\'t be downloaded, so we analysed the YouTube match for '
                 f'"{query}". If it\'s a different version (live, other key), paste a YouTube link instead.')
-        return {"path": path, "title": title, "source": "Streaming → YouTube match", "note": note}
+        return {"path": path, "title": title, "source": "Streaming → YouTube match", "youtube_id": yt_id, "note": note}
 
     direct = cloud_direct_url(text)
     if direct:
@@ -233,8 +246,8 @@ def fetch(text: str, dest_dir: str, say: Callable[[str], None]) -> dict:
 
     say("Fetching audio")
     try:
-        path, title = _yt_dlp(text, dest_dir, say)
-        return {"path": path, "title": title, "source": host, "note": None}
+        path, title, yt_id = _yt_dlp(text, dest_dir, say)
+        return {"path": path, "title": title, "source": host, "youtube_id": yt_id, "note": None}
     except SourceError as first:
         # Unknown site: try to read a song name from the page and search for it.
         try:
@@ -245,6 +258,6 @@ def fetch(text: str, dest_dir: str, say: Callable[[str], None]) -> dict:
         if not query:
             raise first
         say(f'Finding "{query}" on YouTube')
-        path, title = _yt_dlp(f"ytsearch1:{query}", dest_dir, say)
-        return {"path": path, "title": title, "source": "Page title → YouTube match",
+        path, title, yt_id = _yt_dlp(f"ytsearch1:{query}", dest_dir, say)
+        return {"path": path, "title": title, "source": "Page title → YouTube match", "youtube_id": yt_id,
                 "note": f'Couldn\'t play that page directly, so we analysed the YouTube match for "{query}".'}

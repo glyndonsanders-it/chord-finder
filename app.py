@@ -10,13 +10,16 @@ import time
 import traceback
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from typing import Optional
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 
 import chart_pdf
 import chords
+import lyrics
 import sources
+import structure
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.path.join(tempfile.gettempdir(), "chord-finder")
@@ -42,7 +45,11 @@ def _cleanup():
             jobs.pop(jid, None)
 
 
-def _run(job_id: str, text: str | None, upload_path: str | None, upload_name: str | None):
+VIDEO_EXT = (".mp4", ".m4v", ".mov", ".webm")
+
+
+def _run(job_id: str, text: Optional[str], upload_path: Optional[str], upload_name: Optional[str],
+         want_lyrics: bool):
     job = jobs[job_id]
     say = lambda msg: _update(job_id, message=msg)  # noqa: E731
     try:
@@ -54,9 +61,31 @@ def _run(job_id: str, text: str | None, upload_path: str | None, upload_name: st
         say("Converting audio")
         wav, mp3 = sources.convert(info["path"], job["dir"])
         result = chords.analyze(wav, progress=say)
-        result.update(title=info["title"], source=info["source"], note=info["note"],
-                      audio_url=f"/api/audio/{job_id}")
-        _update(job_id, status="done", message="Done", result=result, mp3=mp3)
+        features = result.pop("_features")
+
+        notes = [info["note"]] if info.get("note") else []
+        words = []
+        if want_lyrics:
+            try:
+                lyr = lyrics.transcribe(wav, say)
+                words = lyr["words"]
+                result["lyrics_language"] = lyr["language"]
+                if not words:
+                    notes.append("No sung words were recognised, so there are no lyrics for this song.")
+            except lyrics.LyricsUnavailable as e:
+                notes.append(f"Lyrics were skipped: {e}.")
+        say("Finding the intro, verses and chorus")
+        result["sections"] = structure.find_sections(result, features, words or None)
+        result["lyrics"] = structure.assign_words(result["beats"], result["duration"], words) if words else None
+
+        video_url = None
+        if info.get("youtube_id"):
+            result["youtube_id"] = info["youtube_id"]
+        elif os.path.splitext(info["path"])[1].lower() in VIDEO_EXT and sources.has_video(info["path"]):
+            video_url = f"/api/video/{job_id}"
+        result.update(title=info["title"], source=info["source"], note=" ".join(notes) or None,
+                      audio_url=f"/api/audio/{job_id}", video_url=video_url)
+        _update(job_id, status="done", message="Done", result=result, mp3=mp3, video=info["path"])
     except sources.SourceError as e:
         _update(job_id, status="error", message=str(e))
     except Exception as e:  # unexpected: keep the details in the server log
@@ -65,7 +94,7 @@ def _run(job_id: str, text: str | None, upload_path: str | None, upload_name: st
 
 
 @app.post("/api/analyze")
-async def analyze(url: str = Form(""), file: UploadFile | None = File(None)):
+async def analyze(url: str = Form(""), lyrics_on: str = Form("1"), file: Optional[UploadFile] = File(None)):
     _cleanup()
     job_id = uuid.uuid4().hex[:12]
     d = os.path.join(WORK, job_id)
@@ -78,7 +107,7 @@ async def analyze(url: str = Form(""), file: UploadFile | None = File(None)):
     elif not url.strip():
         raise HTTPException(400, "Paste a link or choose a file.")
     jobs[job_id] = {"status": "working", "message": "Starting", "dir": d, "created": time.time()}
-    pool.submit(_run, job_id, url, upload_path, file.filename if file else None)
+    pool.submit(_run, job_id, url, upload_path, file.filename if file else None, lyrics_on == "1")
     return {"job_id": job_id}
 
 
@@ -96,6 +125,14 @@ def audio(job_id: str):
     if not job or not job.get("mp3"):
         raise HTTPException(404)
     return FileResponse(job["mp3"], media_type="audio/mpeg")
+
+
+@app.get("/api/video/{job_id}")
+def video(job_id: str):
+    job = jobs.get(job_id)
+    if not job or not job.get("video") or not (job.get("result") or {}).get("video_url"):
+        raise HTTPException(404)
+    return FileResponse(job["video"])
 
 
 @app.post("/api/pdf")

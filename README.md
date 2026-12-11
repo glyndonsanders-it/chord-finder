@@ -26,6 +26,16 @@ Paste a link to a song and get its chords as a bar-by-bar chart that follows the
   Minor chords are written `6m`, diminished `7°`, and chords outside the key `b7`, `#4` etc.
 - **Download PDF** (A4 or Letter): title, key, tempo, time signature and capo or Nashville key at the top, then the chart
   with measure numbers, an extra gap every 16 bars, and a final double bar line.
+- **Sections:** Intro, Verse 1/2, Pre-Chorus, Chorus, Bridge, Instrumental and Outro headings, found from where the
+  music repeats and where the singing starts and stops. Tick **Edit sections** to rename, add or remove headings.
+- **Lyrics:** the sung words are written out by [Whisper](https://github.com/SYSTRAN/faster-whisper), running on your
+  computer, and shown under the bars they're sung in (on screen, in the PDF and in the copied text). The first time,
+  it downloads a speech model (about 460 MB). Untick **Lyrics** before analysing to skip it and go faster.
+  Song lyrics are copyrighted: use these for your own practice, and your church's CCLI licence when sharing charts.
+- **Plays along with the video:** YouTube links play the real video in the page, uploaded videos (.mp4/.mov/.webm)
+  play as video, and everything else plays as audio. A strip above the chart scrolls the chords past a playhead and
+  shows **Now / Next** (with a beat countdown), the current section and the lyrics. It stays pinned at the top while
+  you scroll.
 - Playback with the current beat highlighted, transpose ±11, capo with an "easiest capo" suggestion, "Simple chords"
   (drops 7ths and slash bass notes), and **Copy chart as text** in the same `| E / / / |` format.
 
@@ -74,7 +84,8 @@ Open <http://localhost:8000>.
 
 ## How it works
 
-`sources.py` turns the link into an audio file, ffmpeg converts it, and `chart_pdf.py` lays out the PDF.
+`sources.py` turns the link into an audio file, ffmpeg converts it, `lyrics.py` writes out the words,
+`structure.py` finds the sections and `chart_pdf.py` lays out the PDF.
 To find the chords, `chords.py` does the following:
 
 1. Removes drums and transients (harmonic/percussive separation).
@@ -84,8 +95,8 @@ To find the chords, `chords.py` does the following:
 5. Smooths the result with a hidden Markov model, so chords don't flicker beat to beat.
 6. Checks the bass register for slash chords, and guesses where bar 1 falls.
 
-`tests/test_engine.py` synthesises a song with known chords and checks that the engine gets every one right:
-`python tests/test_engine.py`.
+`tests/test_engine.py` synthesises a song with known chords and checks that the engine gets every one right, and
+`tests/test_structure.py` does the same for sections: `python tests/test_engine.py` and `python tests/test_structure.py`.
 
 ## Accuracy: what to expect
 
