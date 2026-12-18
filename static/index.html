@@ -245,7 +245,8 @@ const FLAT_MAJORS = new Set([5, 10, 3, 8, 1, 6]);
 const DEGREES = ["1","b2","2","b3","3","4","#4","5","b6","6","b7","7"];
 const EASY = { "": [0, 2, 4, 7, 9], "m": [9, 4, 2], "7": [0, 2, 4, 7, 9, 11], "m7": [9, 4, 2],
                "maj7": [0, 5, 7], "sus2": [2, 9], "sus4": [2, 9, 4] };
-const SIMPLE = { "7": "", "maj7": "", "m7": "m" };
+const SIMPLE = { "7": "", "maj7": "", "m7": "m", "6": "", "m6": "m", "7sus4": "sus4", "dim7": "dim", "m7b5": "dim" };
+const NASH_Q = { "dim": "°", "dim7": "°7", "m7b5": "ø7" };
 const PX_PER_SEC = 90;
 
 const $ = id => document.getElementById(id);
@@ -277,7 +278,7 @@ function letterName(b) {
 function nashName(b) {
   if (b.root === null) return "N.C.";
   const one = data.key.tonic + nashOffset;           // numbers don't change with transpose or capo
-  const q = quality(b) === "dim" ? "°" : quality(b);
+  const q = NASH_Q[quality(b)] ?? quality(b);
   let out = DEGREES[mod(b.root - one)] + q;
   if (!$("simple").checked && b.bass !== null && b.bass !== b.root) out += "/" + DEGREES[mod(b.bass - one)];
   return out;
