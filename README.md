@@ -98,17 +98,26 @@ Open <http://localhost:8000>.
 
 `sources.py` turns the link into an audio file, ffmpeg converts it, `lyrics.py` writes out the words,
 `structure.py` finds the sections and `chart_pdf.py` lays out the PDF.
-To find the chords, `chords.py` does the following:
+To find the chords, `chords.py` works the way Logic Pro's Stem Splitter + Chord ID do:
 
-1. Removes drums and transients (harmonic/percussive separation).
-2. Tracks the beat and measures, for every beat, how strongly each of the 12 notes is sounding (a "chroma" profile).
-3. Compares each beat against 96 chord templates (12 roots × major, minor, 7, maj7, m7, sus2, sus4, dim).
-4. Detects the key and slightly favours chords that belong to it.
-5. Smooths the result with a hidden Markov model, so chords don't flicker beat to beat.
-6. Checks the bass register for slash chords, and guesses where bar 1 falls.
+1. **Splits the song into parts** with [Demucs](https://github.com/adefossez/demucs) (`stems.py`): vocals, drums,
+   bass and other instruments. Chords are read from the instruments only (no singing, no drums), the bass note from
+   the bass part, and the lyrics from the vocals. The first time, it downloads the model (about 80 MB).
+2. Tracks the beat on the full mix.
+3. **Recognises the chords with a trained neural network**:
+   [lv-chordia](https://github.com/music-x-lab/ISMIR2019-Large-Vocabulary-Chord-Recognition) (ISMIR 2019), an
+   ensemble of five models trained on real songs with hand-checked chords, which knows about 170 chord types
+   (including inversions like D/F#, sus, 6, dim7, m7b5). Extended chords (9, 11, 13) are written as their 7th chord.
+4. Gives each beat the chord that covers most of it, then **tidies up like a musician**: no one-beat flickers, and a
+   change that fell between beats moves to the bar or half bar.
+5. Checks the bass part to confirm or fix slash chords, detects the key and guesses where bar 1 falls.
+
+If Demucs or the network can't run, it falls back to the original method: remove drums from the full mix, compare
+each beat's 12-note profile with 96 chord templates, favour chords in the key, and smooth with a hidden Markov model.
+Set `CF_NO_STEMS=1` or `CF_NO_NEURAL=1` to turn either part off. The result's `method` field says what was used.
 
 `tests/test_engine.py` synthesises a song with known chords and checks that the engine gets every one right, and
-`tests/test_structure.py` does the same for sections: `python tests/test_engine.py` and `python tests/test_structure.py`.
+`tests/test_structure.py` does the same for sections (`tests/test_tidy.py` checks the tidy-up): `python tests/test_engine.py` and `python tests/test_structure.py`.
 
 ## Accuracy: what to expect
 
@@ -123,11 +132,9 @@ close enough to play along with and then fix by ear. It struggles with:
 For worship songs, licensed chord charts (for example from CCLI SongSelect) are the reference. This tool is best for
 songs without a chart, for checking the key of a particular recording, or for quickly learning a new arrangement.
 
-**Ways to improve accuracy later:**
-- Separate the instruments first with [Demucs](https://github.com/adefossez/demucs), then analyse everything except
-  vocals and drums.
-- Swap the template matcher for a trained model (for example a CNN/CRF or transformer chord recogniser). `chords.analyze()`
-  is the only function the rest of the app calls, so a new engine can drop in.
+Splitting the song into parts and the trained network make a clear difference on full band recordings, but each
+song now takes longer to analyse (about 1–2 minutes on an Apple silicon Mac; the first time also downloads about
+1 GB of libraries and models).
 
 ## Notes
 

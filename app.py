@@ -62,12 +62,13 @@ def _run(job_id: str, text: Optional[str], upload_path: Optional[str], upload_na
         wav, mp3 = sources.convert(info["path"], job["dir"])
         result = chords.analyze(wav, progress=say)
         features = result.pop("_features")
+        vocals = result.pop("_vocals", None)
 
         notes = [info["note"]] if info.get("note") else []
         words = []
         if want_lyrics:
             try:
-                lyr = lyrics.transcribe(wav, say)
+                lyr = lyrics.transcribe(vocals or wav, say)  # the sung part alone, when we have it
                 words = lyr["words"]
                 result["lyrics_language"] = lyr["language"]
                 if not words:

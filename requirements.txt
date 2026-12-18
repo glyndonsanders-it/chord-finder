@@ -9,3 +9,7 @@ yt-dlp>=2024.1.1
 reportlab>=4.0
 imageio-ffmpeg>=0.5
 faster-whisper>=1.0
+# Better chords: split the song into parts (like Logic's Stem Splitter), then a trained chord model
+torch>=2.1
+demucs>=4.1
+lv-chordia==1.1.0
